@@ -1,7 +1,7 @@
 # LedgerPilot AI
 
 **Know where your money is. Know what needs attention.**
-AI-assisted financial operations for small businesses — built for Zura Hack 2026.
+AI-assisted financial operations for small businesses 
 
 Invoices · customers · payments · explainable reconciliation · a grounded Finance Agent.
 
