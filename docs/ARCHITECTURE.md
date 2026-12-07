@@ -14,9 +14,10 @@
 | Customers | list, search, profile, invoice history, outstanding balances, create |
 | Payments | records, methods, status (completed/pending/failed), linked invoice, partial payments, details drawer |
 | Reconciliation | deterministic suggestions (exact / possible / partial / none), explanations, human confirm/reject, manual link, bulk-confirm exact |
-| Finance Agent | grounded Q&A over workspace data, demo mode, optional Gemini narration, action proposals gated by confirmation |
+| Assistant | grounded Q&A over workspace data, optional Gemini wording, action proposals gated by confirmation |
 | Reports | AR aging, billed vs collected, revenue by customer, method mix, CSV export |
-| Settings | business profile, integration status, audit log, export/reset demo data |
+| Settings | business profile, account setup status, audit log, export, remove sample data |
+| Admin | platform owner only: all accounts with sign-up date and usage counts (never record contents) |
 
 **Non-goals (v0.1):** email delivery, bank-feed integration, multi-currency, roles/permissions UI, PDF generation.
 
@@ -25,7 +26,7 @@
 1. **Money is integers.** All amounts are minor units (cents). Tax uses basis points with half-up rounding. Floats are display-only. (`src/lib/money.ts`)
 2. **AI never decides money.** Matching is rule-based and explainable. Gemini may (a) extract a *draft* from a receipt and (b) re-word facts already computed by the engine. It cannot confirm, create or change a transaction. (`src/services/reconciliation.ts`, `src/ai/`)
 3. **Humans confirm consequential actions.** Every match and bulk action passes through `ConfirmDialog`; the store re-validates against current state and writes an audit entry.
-4. **Demo is honest.** No keys → demo mode, clearly labelled everywhere, no external model is called or implied.
+4. **Preview is honest.** No keys → a clearly labelled browser-only preview; no external model is called or implied. With accounts on, nothing is ever shown that is not the signed-in user's own data.
 5. **Secrets stay on the server.** No `NEXT_PUBLIC_` secrets; the browser only learns booleans via `/api/status`.
 
 ## 3. Architecture
@@ -34,8 +35,8 @@
 src/
   app/                 Next.js App Router
     (app)/             shell layout + routes: dashboard, invoices(+new,[id]), customers(+[id]),
-                       payments, reconciliation, finance-agent, reports, settings
-    api/               status · agent (optional Gemini narration) · extract-receipt
+                       payments, reconciliation, finance-agent, reports, settings, admin
+    api/               status · workspace (all saved actions) · agent (Gemini wording) · extract-receipt
   components/
     ui/                shadcn-style primitives (Radix + CVA): button, card, badge, form, dialog, popover, table, toast
     layout/            sidebar, topbar, mobile nav, notifications, logo
@@ -44,17 +45,23 @@ src/
                        finance-agent, reports, settings) + workspace store + demo seed
   services/            PURE domain logic — finance, reconciliation, insights, agent (unit-tested)
   ai/                  Gemini transport + prompts (server-only)
-  db/                  Drizzle schema + lazy Neon client (server-only)
+  db/                  Drizzle schema, lazy Neon client, automatic first-run schema setup (server-only)
+  server/              repository (all business rules), session helpers, rate limiter, admin queries
   validation/          zod schemas shared by forms and API routes
   lib/ types/ config/  utilities, domain types, site/nav config
-drizzle/               generated SQL migration
+drizzle/               generated SQL migration (applied automatically to an empty database)
 ```
 
-### Data flow (demo mode)
-`WorkspaceProvider` (React state + localStorage) → pure `services/*` derive views (invoice status, aging, suggestions) → feature components render. Actions compute next state synchronously from a ref, publish to React, and append audit logs.
+### Data flow (signed in, saved to the database)
+Browser store → `POST /api/workspace` (zod-validated action) → `server/repo.ts` → Postgres. The server resolves the signed-in Clerk user to their own business, re-checks every rule (totals recomputed from line items, matches re-scored from fresh data, a payment applies to one invoice once, no overpayment) and returns the fresh snapshot. The Neon HTTP driver has no interactive transactions, so multi-step writes use guarded statements and compensating deletes. Signed-out visitors get 401, never another user's data.
 
-### Data flow (production mode — prepared)
-Same action surface maps to Drizzle queries in server actions/route handlers, scoped by `business_id` from the Clerk session. `getDb()` returns `null` when `DATABASE_URL` is absent, so callers must handle demo mode explicitly.
+### Data flow (preview mode, no keys)
+`WorkspaceProvider` (React state + localStorage) → pure `services/*` derive views → feature components render. Nothing leaves the browser.
+
+### Limits and hardening
+- AI endpoints require sign-in and are rate limited per user (in memory, per server instance).
+- Security headers are set in `next.config.mjs`. A strict CSP is intentionally not set yet, because the sign-in widget needs a tuned policy.
+- Known audit notes: `zod` 3 and `next` 15 have advisories whose fixes are major upgrades. Inputs are all length-bounded, and the PostCSS issue affects build-time CSS only.
 
 ### Invoice status
 Stored: `draft | issued | void`. **Displayed status is derived** from totals, completed payments and due date:
