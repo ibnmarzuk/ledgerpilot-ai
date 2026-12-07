@@ -54,6 +54,15 @@ export async function generate({ system, parts, json, temperature = 0.2, signal 
 
   if (!res.ok) {
     // Do not echo upstream bodies verbatim; they can contain request details.
+    // Log only the status and Google's short error code so failures can be diagnosed.
+    let code = "";
+    try {
+      const body = (await res.json()) as { error?: { status?: string } };
+      code = body.error?.status ?? "";
+    } catch {
+      /* ignore unreadable body */
+    }
+    console.error(`[gemini] request failed: HTTP ${res.status} ${code} (model ${geminiModel()})`);
     throw new GeminiError(`Gemini request failed (${res.status})`, res.status);
   }
 
