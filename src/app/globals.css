@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Space-separated RGB channels so Tailwind alpha modifiers work. */
+    --background: 10 11 10; /* near-black */
+    --surface: 18 20 18; /* cards */
+    --surface-2: 25 28 25; /* raised / hover */
+    --border: 38 42 38;
+    --foreground: 242 241 234; /* off-white */
+    --muted: 30 33 30;
+    --muted-foreground: 140 146 138;
+    --primary: 198 255 61; /* electric lime */
+    --primary-foreground: 10 11 10;
+    --success: 74 222 128;
+    --warning: 251 191 36;
+    --danger: 255 107 107;
+    --info: 110 168 255;
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    background: rgb(var(--background));
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01", "tnum";
+    background-image:
+      radial-gradient(900px 400px at 85% -10%, rgb(var(--primary) / 0.07), transparent 60%),
+      radial-gradient(700px 400px at -10% 110%, rgb(var(--primary) / 0.04), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: rgb(var(--primary) / 0.35);
+    color: rgb(var(--foreground));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--primary));
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* Dark scrollbars */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--border));
+    border-radius: 999px;
+    border: 2px solid rgb(var(--background));
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .hairline {
+    box-shadow: 0 0 0 1px rgb(var(--border));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
