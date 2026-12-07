@@ -81,11 +81,11 @@ export function ReportsView() {
             <div className="h-64" role="img" aria-label={`Receivables aging. ${aging.map((a) => `${a.label}: ${formatMoney(a.amountMinor)}`).join("; ")}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={aging.map((a) => ({ label: a.label, amount: a.amountMinor / 100, count: a.count }))} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="rgb(38 42 38)" strokeDasharray="3 3" />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "rgb(140 146 138)", fontSize: 11 }} />
-                  <YAxis tickLine={false} axisLine={false} width={52} tick={{ fill: "rgb(140 146 138)", fontSize: 12 }} tickFormatter={(v: number) => formatMoney(v * 100, { compact: true })} />
+                  <CartesianGrid vertical={false} stroke="rgb(222 221 211)" strokeDasharray="3 3" />
+                  <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "rgb(96 108 100)", fontSize: 11 }} />
+                  <YAxis tickLine={false} axisLine={false} width={52} tick={{ fill: "rgb(96 108 100)", fontSize: 12 }} tickFormatter={(v: number) => formatMoney(v * 100, { compact: true })} />
                   <Tooltip
-                    cursor={{ fill: "rgb(255 255 255 / 0.03)" }}
+                    cursor={{ fill: "rgb(14 42 28 / 0.05)" }}
                     content={({ active, payload }) =>
                       active && payload?.length ? (
                         <div className="rounded-md border border-border bg-surface px-3 py-2 text-xs shadow-2xl">
@@ -97,7 +97,7 @@ export function ReportsView() {
                   />
                   <Bar dataKey="amount" radius={[4, 4, 0, 0]} maxBarSize={44}>
                     {aging.map((a, i) => (
-                      <Cell key={a.label} fill={i === 0 ? "rgb(198 255 61)" : i === 1 ? "rgb(251 191 36)" : "rgb(255 107 107)"} />
+                      <Cell key={a.label} fill={i === 0 ? "rgb(43 122 75)" : i === 1 ? "rgb(217 119 6)" : "rgb(220 38 38)"} />
                     ))}
                   </Bar>
                 </BarChart>

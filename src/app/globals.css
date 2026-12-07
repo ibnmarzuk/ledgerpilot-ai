@@ -30,7 +30,13 @@
     --foreground: 14 30 22;
     --muted: 236 235 226;
     --muted-foreground: 96 108 100;
-    --primary-foreground: 14 30 22;
+    /* Deep-green primary with lime text, like the landing page's pill buttons. */
+    --primary: 14 42 28;
+    --primary-foreground: 198 255 61;
+    --success: 22 128 61;
+    --warning: 180 83 9;
+    --danger: 220 38 38;
+    --info: 37 99 235;
     color-scheme: light;
   }
 
@@ -57,8 +63,8 @@
     @apply bg-background font-sans text-foreground antialiased;
     font-feature-settings: "cv11", "ss01", "tnum";
     background-image:
-      radial-gradient(900px 400px at 85% -10%, rgb(var(--primary) / 0.07), transparent 60%),
-      radial-gradient(700px 400px at -10% 110%, rgb(var(--primary) / 0.04), transparent 60%);
+      radial-gradient(900px 400px at 85% -10%, rgb(var(--primary) / 0.06), transparent 60%),
+      radial-gradient(700px 400px at -10% 110%, rgb(var(--primary) / 0.03), transparent 60%);
     background-attachment: fixed;
   }
 

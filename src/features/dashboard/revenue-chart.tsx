@@ -32,18 +32,18 @@ export function RevenueChart({ data, height = 256 }: { data: MonthlyPoint[]; hei
     <div className="w-full" style={{ height }} role="img" aria-label={`Billed versus collected by month. ${summary}`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} barGap={4} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="rgb(38 42 38)" strokeDasharray="3 3" />
-          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "rgb(140 146 138)", fontSize: 12 }} />
+          <CartesianGrid vertical={false} stroke="rgb(222 221 211)" strokeDasharray="3 3" />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "rgb(96 108 100)", fontSize: 12 }} />
           <YAxis
             tickLine={false}
             axisLine={false}
             width={52}
-            tick={{ fill: "rgb(140 146 138)", fontSize: 12 }}
+            tick={{ fill: "rgb(96 108 100)", fontSize: 12 }}
             tickFormatter={(v: number) => formatMoney(v * 100, { compact: true })}
           />
-          <Tooltip cursor={{ fill: "rgb(255 255 255 / 0.03)" }} content={<ChartTooltip />} />
-          <Bar dataKey="Billed" fill="rgb(70 76 70)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-          <Bar dataKey="Collected" fill="rgb(198 255 61)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+          <Tooltip cursor={{ fill: "rgb(14 42 28 / 0.05)" }} content={<ChartTooltip />} />
+          <Bar dataKey="Billed" fill="rgb(196 200 190)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+          <Bar dataKey="Collected" fill="rgb(43 122 75)" radius={[4, 4, 0, 0]} maxBarSize={28} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -54,10 +54,10 @@ export function ChartLegend() {
   return (
     <div className="flex items-center gap-4 text-xs text-muted-foreground">
       <span className="flex items-center gap-1.5">
-        <span className="size-2 rounded-sm bg-[rgb(70_76_70)]" /> Billed
+        <span className="size-2 rounded-sm bg-[rgb(196_200_190)]" /> Billed
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="size-2 rounded-sm bg-primary" /> Collected
+        <span className="size-2 rounded-sm bg-[rgb(43_122_75)]" /> Collected
       </span>
     </div>
   );

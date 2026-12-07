@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { ClerkProvider } from "@clerk/nextjs";
-import { dark } from "@clerk/themes";
 import "./globals.css";
 import { authConfigured } from "@/server/session";
 
@@ -13,13 +12,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0b0a",
-  colorScheme: "dark",
+  themeColor: "#f4f3ec",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const page = (
-    <html lang="en" className={`dark ${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" className={`theme-light ${GeistSans.variable} ${GeistMono.variable}`}>
       <body>{children}</body>
     </html>
   );
@@ -30,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       afterSignOutUrl="/"
       signInUrl="/sign-in"
       signUpUrl="/sign-up"
-      appearance={{ theme: dark, variables: { colorPrimary: "#c6ff3d", colorBackground: "#121412" } }}
+      appearance={{ variables: { colorPrimary: "#0e2a1c", colorBackground: "#ffffff", colorForeground: "#0e1e16", borderRadius: "0.75rem" } }}
     >
       {page}
     </ClerkProvider>
