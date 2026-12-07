@@ -173,15 +173,15 @@ export default function LandingPage() {
         </section>
 
         {/* Marquee */}
-        <section className="relative py-10" aria-label="What LedgerPilot tracks">
+        <section className="py-10" aria-label="What LedgerPilot tracks">
+          <div className="mb-8 flex justify-center px-4">
+            <p className="rounded-full px-7 py-4 text-center text-lg font-semibold tracking-tight text-white shadow-xl shadow-[#0e2a1c]/20 sm:text-2xl" style={{ background: GREEN }}>
+              Unmatched payments. Lost receipts. <span style={{ color: LIME }}>No trail.</span>
+            </p>
+          </div>
           <div className="space-y-3 [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]">
             <Marquee items={rowA} />
             <Marquee items={rowB} reverse />
-          </div>
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4">
-            <p className="rounded-full px-7 py-4 text-center text-lg font-semibold tracking-tight text-white shadow-2xl sm:text-2xl" style={{ background: GREEN }}>
-              Unmatched payments. Lost receipts. <span style={{ color: LIME }}>No trail.</span>
-            </p>
           </div>
         </section>
 
