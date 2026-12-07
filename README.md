@@ -32,11 +32,15 @@ Copy `.env.example` to `.env.local`. Everything is optional and secrets stay on 
 
 | Variable | Enables |
 |---|---|
-| `DATABASE_URL` | Neon PostgreSQL via Drizzle. Apply `drizzle/0000_init.sql` first (`npm run db:migrate`). `pglite:<dir>` runs an embedded database for local work only. |
+| `DATABASE_URL` | Neon PostgreSQL via Drizzle. The tables are created automatically on the first request to an empty database (`src/db/ensure-schema.ts`, safe to repeat). `pglite:<dir>` runs an embedded database for local work only. |
 | `CLERK_SECRET_KEY` + `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Sign-in and sign-up. With `DATABASE_URL`, every account gets its own empty business, and app pages require sign-in. |
 | `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | Assistant wording and receipt reading. Requires sign-in when accounts are on. |
 | `ALLOW_UNAUTHENTICATED_DB=true` | Only for a deployment **without** Clerk: one shared database workspace. Ignored when Clerk is configured. |
 | `DEMO_SEED=true` | Seeds the fictional "Kestrel Creative Studio" in that shared workspace only. |
+
+### Admin
+
+Set `{ "role": "admin" }` in a user's **public metadata** in the Clerk dashboard. That user gets an **Admin** page listing every account with sign-up date, last sign-in and record counts (never invoice or customer contents). Everyone else gets a 404 there.
 
 ### Sample data
 

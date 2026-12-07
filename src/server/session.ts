@@ -22,3 +22,11 @@ export async function sessionProfile(): Promise<{ email: string | null; name: st
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || user?.username || null;
   return { email, name };
 }
+
+/** Platform admin = a signed-in user whose Clerk public metadata has role "admin". Set in the Clerk dashboard. */
+export async function sessionIsAdmin(): Promise<boolean> {
+  if (!authConfigured()) return false;
+  const { currentUser } = await import("@clerk/nextjs/server");
+  const user = await currentUser();
+  return user?.publicMetadata?.role === "admin";
+}

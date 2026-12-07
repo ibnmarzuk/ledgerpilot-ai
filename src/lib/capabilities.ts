@@ -11,6 +11,8 @@ export interface Capabilities {
   persistence: boolean;
   /** Whether THIS request has a signed-in user. Only meaningful when `auth` is true. */
   signedIn: boolean;
+  /** Whether THIS request is the platform admin (Clerk public metadata role "admin"). */
+  isAdmin: boolean;
   model: string | null;
 }
 
@@ -23,6 +25,7 @@ export function readServerCapabilities(): Capabilities {
     auth,
     persistence: database && (auth || process.env.ALLOW_UNAUTHENTICATED_DB === "true"),
     signedIn: false,
+    isAdmin: false,
     model: process.env.GEMINI_API_KEY ? process.env.GEMINI_MODEL || "gemini-2.5-flash" : null,
   };
 }

@@ -2,6 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import * as schema from "./schema";
 import type { Db } from "@/server/repo";
+import { ensureSchema } from "./ensure-schema";
 
 /**
  * Server-only database access.
@@ -32,7 +33,9 @@ async function createDb(url: string): Promise<Db> {
     await migrate(db, { migrationsFolder: `${process.cwd()}/drizzle` });
     return db as unknown as Db;
   }
-  return drizzle(neon(url), { schema }) as unknown as Db;
+  const db = drizzle(neon(url), { schema }) as unknown as Db;
+  await ensureSchema(db); // first request on a brand-new database creates the tables
+  return db;
 }
 
 export function getDb(): Promise<Db> | null {

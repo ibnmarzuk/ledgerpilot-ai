@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { navItems } from "@/config/site";
+import { Shield } from "lucide-react";
+import { navItems, type NavItem } from "@/config/site";
+import { useCapabilities } from "@/lib/use-capabilities";
 import { cn } from "@/lib/utils";
 import { useReconciliation, useWorkspace } from "@/features/workspace/store";
 import { summarize } from "@/services/finance";
@@ -11,6 +13,8 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { state, today } = useWorkspace();
   const recon = useReconciliation();
+  const { caps } = useCapabilities();
+  const items: NavItem[] = caps?.isAdmin ? [...navItems, { href: "/admin", label: "Admin", icon: Shield, group: "Account" }] : navItems;
 
   const badges: Record<string, number> = {
     "/reconciliation": recon.suggestions.length + recon.unmatched.length,
@@ -25,7 +29,7 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         <div key={group}>
           <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/70">{group}</p>
           <ul className="space-y-0.5">
-            {navItems
+            {items
               .filter((n) => n.group === group)
               .map((item) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);

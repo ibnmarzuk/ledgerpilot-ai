@@ -18,7 +18,7 @@ const isAppPage = createRouteMatcher([
   "/reconciliation(.*)",
   "/finance-agent(.*)",
   "/reports(.*)",
-  "/settings(.*)",
+  "/settings(.*)","/admin(.*)",
 ]);
 const isAiEndpoint = createRouteMatcher(["/api/agent(.*)", "/api/extract-receipt(.*)"]);
 
