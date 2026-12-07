@@ -21,8 +21,32 @@
     color-scheme: dark;
   }
 
+  /* Light theme, used by the marketing site only (the app stays dark). */
+  .theme-light {
+    --background: 244 243 236;
+    --surface: 255 255 255;
+    --surface-2: 236 235 226;
+    --border: 222 221 211;
+    --foreground: 14 30 22;
+    --muted: 236 235 226;
+    --muted-foreground: 96 108 100;
+    --primary-foreground: 14 30 22;
+    color-scheme: light;
+  }
+
   * {
     @apply border-border;
+  }
+
+  /* Anchor links glide to their section instead of jumping, with room for the floating nav. */
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
   }
 
   html {

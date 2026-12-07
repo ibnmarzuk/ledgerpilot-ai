@@ -37,6 +37,10 @@ const config: Config = {
         card: "0 1px 0 0 rgb(255 255 255 / 0.03) inset, 0 12px 32px -16px rgb(0 0 0 / 0.6)",
       },
       keyframes: {
+        marquee: { "0%": { transform: "translateX(0)" }, "100%": { transform: "translateX(-50%)" } },
+        "marquee-reverse": { "0%": { transform: "translateX(-50%)" }, "100%": { transform: "translateX(0)" } },
+        float: { "0%, 100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-8px)" } },
+        orbit: { "0%": { transform: "rotate(0deg)" }, "100%": { transform: "rotate(360deg)" } },
         "fade-up": {
           "0%": { opacity: "0", transform: "translateY(6px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
@@ -57,6 +61,10 @@ const config: Config = {
         },
       },
       animation: {
+        marquee: "marquee 45s linear infinite",
+        "marquee-reverse": "marquee-reverse 55s linear infinite",
+        float: "float 6s ease-in-out infinite",
+        orbit: "orbit 24s linear infinite",
         "fade-up": "fade-up 0.4s ease-out both",
         "fade-in": "fade-in 0.2s ease-out both",
         "dialog-in": "dialog-in 0.2s ease-out both",
