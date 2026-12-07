@@ -26,6 +26,8 @@ const actionSchema = z.discriminatedUnion("action", [
     run: z.object({ question: z.string().max(2000), intent: z.string().max(100), mode: z.enum(["demo", "gemini"]), answer: z.string().max(20000) }),
   }),
   z.object({ action: z.literal("resetDemo") }),
+  z.object({ action: z.literal("loadSample") }),
+  z.object({ action: z.literal("clearSample") }),
 ]);
 
 const seedDemo = () => process.env.DEMO_SEED === "true";
@@ -137,6 +139,12 @@ export async function POST(request: Request) {
         break;
       case "logAgentRun":
         await repo.logAgentRun(db, businessId, a.run);
+        break;
+      case "loadSample":
+        await repo.loadSampleData(db, businessId, today);
+        break;
+      case "clearSample":
+        await repo.clearSampleData(db, businessId);
         break;
       case "resetDemo":
         if (!canReset) throw new repo.RepoError("Reset is only available on demo deployments", 409);

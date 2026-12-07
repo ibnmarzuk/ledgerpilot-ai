@@ -62,7 +62,7 @@ export function FinanceAgentView() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ question: q, intent: answer.intent, facts: answer.facts }),
       });
-      const data = (await res.json()) as { mode: string; text: string | null; model: string | null };
+      const data = (await res.json().catch(() => ({}))) as { mode?: string; text?: string | null; model?: string | null };
       setTurns((t) =>
         t.map((x) =>
           x.id === id

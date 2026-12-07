@@ -14,6 +14,7 @@
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import { createSeedState } from "@/features/demo/seed";
+import { DEMO_TODAY } from "@/lib/dates";
 import { computeTotals, buildInvoiceViews, lineTotal, nextInvoiceNumber } from "@/services/finance";
 import { manualSuggestion, scorePair } from "@/services/reconciliation";
 import * as s from "@/db/schema";
@@ -61,20 +62,67 @@ async function createEmptyBusiness(db: Db): Promise<string> {
   return b!.id;
 }
 
-/** Insert the fictional demo workspace, remapping its string ids to database UUIDs. */
+const MS_DAY = 86_400_000;
+
+/** Shift a `YYYY-MM-DD` date or an ISO timestamp by whole days. */
+function shiftIso(value: string, days: number): string {
+  if (!days) return value;
+  const d = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
+  const out = new Date(d.getTime() + days * MS_DAY).toISOString();
+  return value.length === 10 ? out.slice(0, 10) : out;
+}
+
+/** Insert the fictional demo workspace as a new business. */
 export async function seedDemoBusiness(db: Db): Promise<string> {
   const seed = createSeedState();
   const [b] = await db
     .insert(s.businesses)
     .values({ name: seed.business.name, email: seed.business.email, currency: seed.business.currency, defaultTaxBps: seed.business.defaultTaxBps, paymentTermsDays: seed.business.paymentTermsDays })
     .returning({ id: s.businesses.id });
-  const businessId = b!.id;
+  await insertSeedRecords(db, b!.id, seed, 0);
+  return b!.id;
+}
+
+/** Whole days between two `YYYY-MM-DD` dates (b - a). */
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / MS_DAY);
+
+export const SAMPLE_MARKER = "sample.loaded";
+
+/**
+ * Fill an EMPTY workspace with the fictional sample data, dated relative to `today` so
+ * overdue / due-soon states look right. Refuses if the business already has any records, so
+ * it can never mix fake data into real books. Leaves a marker in the audit log.
+ */
+export async function loadSampleData(db: Db, businessId: string, today: string): Promise<void> {
+  const [c] = await db.select({ n: sql<number>`count(*)::int` }).from(s.customers).where(eq(s.customers.businessId, businessId));
+  const [i] = await db.select({ n: sql<number>`count(*)::int` }).from(s.invoices).where(eq(s.invoices.businessId, businessId));
+  const [p] = await db.select({ n: sql<number>`count(*)::int` }).from(s.payments).where(eq(s.payments.businessId, businessId));
+  if ((c?.n ?? 0) + (i?.n ?? 0) + (p?.n ?? 0) > 0) throw new RepoError("Sample data can only be loaded into an empty workspace", 409);
+  const seed = createSeedState();
+  await insertSeedRecords(db, businessId, seed, daysBetween(DEMO_TODAY, today));
+  await db.insert(s.auditLogs).values({ businessId, action: SAMPLE_MARKER, entityType: "business", entityId: businessId, summary: "Loaded sample data", metadata: { actor: ACTOR } });
+}
+
+/** Remove everything from a workspace that was filled with sample data. Refused otherwise. */
+export async function clearSampleData(db: Db, businessId: string): Promise<void> {
+  const [marker] = await db.select({ id: s.auditLogs.id }).from(s.auditLogs).where(and(eq(s.auditLogs.businessId, businessId), eq(s.auditLogs.action, SAMPLE_MARKER))).limit(1);
+  if (!marker) throw new RepoError("There is no sample data to remove", 409);
+  // Children first: invoices restrict customer deletion; matches/items cascade from invoices/payments.
+  await db.delete(s.invoices).where(eq(s.invoices.businessId, businessId));
+  await db.delete(s.payments).where(eq(s.payments.businessId, businessId));
+  await db.delete(s.customers).where(eq(s.customers.businessId, businessId));
+  await db.delete(s.agentRuns).where(eq(s.agentRuns.businessId, businessId));
+  await db.delete(s.auditLogs).where(eq(s.auditLogs.businessId, businessId));
+}
+
+async function insertSeedRecords(db: Db, businessId: string, seed: ReturnType<typeof createSeedState>, shift: number): Promise<void> {
+  const sh = (v: string) => shiftIso(v, shift);
 
   const customerIds = new Map<string, string>();
   for (const c of seed.customers) {
     const [row] = await db
       .insert(s.customers)
-      .values({ businessId, name: c.name, contactName: c.contactName, email: c.email, phone: c.phone, address: c.address, notes: c.notes, createdAt: new Date(`${c.createdAt}T00:00:00Z`) })
+      .values({ businessId, name: c.name, contactName: c.contactName, email: c.email, phone: c.phone, address: c.address, notes: c.notes, createdAt: new Date(`${sh(c.createdAt)}T00:00:00Z`) })
       .returning({ id: s.customers.id });
     customerIds.set(c.id, row!.id);
   }
@@ -89,13 +137,13 @@ export async function seedDemoBusiness(db: Db): Promise<string> {
         customerId: customerIds.get(inv.customerId)!,
         number: inv.number,
         status: inv.status,
-        issueDate: inv.issueDate,
-        dueDate: inv.dueDate,
+        issueDate: sh(inv.issueDate),
+        dueDate: sh(inv.dueDate),
         currency: seed.business.currency,
         taxRateBps: inv.taxRateBps,
         ...totals,
         notes: inv.notes,
-        createdAt: new Date(`${inv.createdAt}T00:00:00Z`),
+        createdAt: new Date(`${sh(inv.createdAt)}T00:00:00Z`),
       })
       .returning({ id: s.invoices.id });
     invoiceIds.set(inv.id, row!.id);
@@ -119,7 +167,7 @@ export async function seedDemoBusiness(db: Db): Promise<string> {
         method: p.method,
         status: p.status,
         source: p.source,
-        receivedAt: p.receivedAt,
+        receivedAt: sh(p.receivedAt),
         narration: p.narration,
       })
       .returning({ id: s.payments.id });
@@ -135,7 +183,7 @@ export async function seedDemoBusiness(db: Db): Promise<string> {
       score: m.score,
       reasons: m.reasons,
       status: m.decision,
-      decidedAt: new Date(m.decidedAt),
+      decidedAt: new Date(sh(m.decidedAt)),
     });
   }
 
@@ -147,10 +195,9 @@ export async function seedDemoBusiness(db: Db): Promise<string> {
       entityId: a.entityId,
       summary: a.summary,
       metadata: { actor: a.actor },
-      createdAt: new Date(a.at),
+      createdAt: new Date(sh(a.at)),
     });
   }
-  return businessId;
 }
 
 /** Wipe a business's data and re-insert the demo workspace. Demo deployments only. */

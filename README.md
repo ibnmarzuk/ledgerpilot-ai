@@ -1,49 +1,72 @@
 # LedgerPilot AI
 
 **Know where your money is. Know what needs attention.**
-AI-assisted financial operations for small businesses 
+AI-assisted financial operations for small businesses.
 
-Invoices · customers · payments · explainable reconciliation · a grounded Finance Agent.
+Invoices · customers · payments · explainable payment matching · an assistant that answers from your own numbers.
+
+Live: https://ledgerpilot-ai-theta.vercel.app
+
+## What it does
+
+- **Invoices and customers** with line items, tax, due dates and automatic status (draft, issued, partial, paid, overdue).
+- **Payments**, including partial payments, with optional AI-assisted receipt reading (a draft you must review).
+- **Match payments**: deterministic, explained scoring that suggests which invoice a payment belongs to. Nothing is applied until a person confirms it.
+- **Assistant**: ask "who owes me money?" and get an answer computed from your data. Gemini may re-word it, but never reads or changes your records.
+- **Reports** with CSV export, an audit log of every consequential action, and per-user private workspaces.
 
 ## Quick start
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000  → /dashboard
-npm test           # 33 tests (money, invoice status, reconciliation, agent, DB repository)
+npm run dev        # http://localhost:3000
+npm test           # money, invoices, matching, assistant, database repository, rate limiter
 npm run build
 ```
 
-No environment variables are required. Without them the app runs in **clearly-labelled demo mode** with fictional seeded data stored only in your browser (Settings → reset).
+No environment variables are needed. Without them the app runs in a clearly labelled **preview mode** with fictional data kept only in your browser.
 
-## Going live (all optional)
+## Configuration
 
-Copy `.env.example` to `.env.local`:
+Copy `.env.example` to `.env.local`. Everything is optional and secrets stay on the server.
 
 | Variable | Enables |
 |---|---|
-| `DATABASE_URL` + `ALLOW_UNAUTHENTICATED_DB=true` | Persist everything in Neon PostgreSQL via Drizzle (`npm run db:migrate` first). Both are required: sign-in is not wired yet, so writes stay off unless you opt in. `DEMO_SEED=true` seeds the fictional business. |
-| `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | Receipt extraction + Finance Agent wording |
-| `CLERK_SECRET_KEY` + `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Sign-in / sign-up. With `DATABASE_URL`, each signed-in user gets a private workspace (created empty); signed-out visitors keep the browser-only demo. |
+| `DATABASE_URL` | Neon PostgreSQL via Drizzle. Apply `drizzle/0000_init.sql` first (`npm run db:migrate`). `pglite:<dir>` runs an embedded database for local work only. |
+| `CLERK_SECRET_KEY` + `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Sign-in and sign-up. With `DATABASE_URL`, every account gets its own empty business, and app pages require sign-in. |
+| `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | Assistant wording and receipt reading. Requires sign-in when accounts are on. |
+| `ALLOW_UNAUTHENTICATED_DB=true` | Only for a deployment **without** Clerk: one shared database workspace. Ignored when Clerk is configured. |
+| `DEMO_SEED=true` | Seeds the fictional "Kestrel Creative Studio" in that shared workspace only. |
 
-Deploy on Vercel as a standard Next.js app.
+### Sample data
+
+New accounts start empty. The dashboard offers **Load sample data**, which fills an empty workspace with fictional customers, invoices and payments, dated relative to today so overdue and due-soon states look right. It refuses to run if the workspace already has any records, so it cannot mix fake data into real books. **Settings → Remove sample data** deletes the workspace contents (including anything added since) and is only offered when sample data was loaded.
+
+### AI endpoint limits
+
+`/api/agent` allows 20 requests per 10 minutes and `/api/extract-receipt` 8 per 10 minutes, per signed-in user (per IP when accounts are off); over the limit returns `429` with `Retry-After`. The counter is in memory, so on serverless hosting it applies per warm instance. It blunts abuse of a paid key but is not a global quota. Put a shared store such as Redis behind `src/server/rate-limit.ts` if you need a hard cap.
 
 ## Trust model
 
-- Matching is **deterministic and explained**; AI never confirms or creates a transaction.
-- Every consequential action needs an explicit confirmation and is audit-logged.
 - Money is stored as integer minor units.
+- Matching is deterministic and explained. The server re-scores every match from fresh data and never trusts the browser's suggestion.
+- A payment can be applied to only one invoice, and can never push an invoice past its balance.
+- AI never confirms, creates or edits a transaction. Every consequential action needs confirmation and is audit-logged.
+- Inputs are validated with Zod on the server; secrets never reach the browser.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## Status — implemented vs remaining
+## Deploying
 
-**Implemented & verified** (typecheck, build, 23 unit tests, scripted browser run over all routes and key flows, mobile overflow checks): all 8 routes + invoice/customer detail, invoice creation with validation, partial payments, reconciliation (confirm / reject / manual link / bulk), Finance Agent (demo + Gemini path), reports + CSV, settings, notifications, responsive shell.
+Standard Next.js app on Vercel. Set the variables above in the project settings. On Vercel's free plan, deployments triggered from git are blocked when the commit author is not the account owner, so this project is deployed with the Vercel API/connector from a given commit.
 
-**Not yet done / honest gaps**
-- The database layer is implemented (`src/server/repo.ts`, `/api/workspace`) and tested against real Postgres semantics via embedded PGlite (10 repository tests + browser e2e). It has **not** been run against a live Neon database yet. Neon's HTTP driver has no interactive transactions, so multi-step writes use guarded statements instead.
-- Clerk is integrated (middleware, sign-in/up pages, per-user workspaces, tested at the repository level) but the sign-in flow itself has **not been exercised end to end** yet. There is no multi-member/organization support: one user owns one business.
-- `/api/agent` and `/api/extract-receipt` are still callable without an account; add sign-in or rate limiting before relying on a paid Gemini key.
-- Gemini paths (`/api/agent`, `/api/extract-receipt`) are implemented but **untested against the real API** (no key available).
-- No email/PDF, bank feeds, multi-currency, rate limiting or role permissions.
-- Workspace date is pinned to 2026-12-07 in demo mode so seeded overdue states are stable.
+## Status
+
+**Verified**: typecheck, production build, 39 automated tests (including 14 repository tests against real Postgres semantics via PGlite), and scripted browser runs: preview mode, a seeded database, an empty account, and loading and removing sample data. On the live deployment: sign-out redirects, `401` on AI endpoints when signed out, and capability flags.
+
+**Honest gaps**
+- The sign-in flow and a first signed-in write to the live Neon database were checked only up to the sign-in page. Test them with a real account.
+- Gemini calls (assistant wording, receipt reading) have not been exercised against the live API from the development environment.
+- Clerk is a development instance (shows a "Development mode" banner). A production instance and your own domain are needed for real users.
+- One user owns one business. No teams, roles, email or PDF invoices, bank feeds or multi-currency.
+- Rate limits are per server instance (see above).

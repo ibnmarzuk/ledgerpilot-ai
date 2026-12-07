@@ -12,6 +12,7 @@ import {
   GitCompareArrows,
   Receipt,
 } from "lucide-react";
+import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +37,21 @@ const toneRing = {
 const toneText = { danger: "text-danger", warning: "text-warning", info: "text-info", success: "text-success" } as const;
 
 export function DashboardView() {
-  const { state, invoiceViews, today, mode } = useWorkspace();
+  const { state, invoiceViews, today, mode, loadSample } = useWorkspace();
+  const toast = useToast();
+  const [loadingSample, setLoadingSample] = React.useState(false);
+  const hasSample = state.auditLogs.some((l) => l.action === "sample.loaded");
+  async function onLoadSample() {
+    setLoadingSample(true);
+    try {
+      await loadSample();
+      toast({ tone: "success", title: "Sample data loaded", description: "Fictional records so you can look around. Remove them any time in Settings." });
+    } catch (err) {
+      toast({ tone: "error", title: "Couldn't load sample data", description: err instanceof Error ? err.message : undefined });
+    } finally {
+      setLoadingSample(false);
+    }
+  }
   const recon = useReconciliation();
 
   const summary = React.useMemo(() => summarize(state, today), [state, today]);
@@ -76,6 +91,13 @@ export function DashboardView() {
         }
       />
 
+      {hasSample && (
+        <p className="mb-4 rounded-lg border border-info/30 bg-info/[0.06] px-4 py-2.5 text-sm text-info">
+          You are looking at fictional sample data.{" "}
+          <Link href="/settings" className="font-medium underline underline-offset-2">Remove it in Settings</Link> when you are ready to use your own.
+        </p>
+      )}
+
       {state.customers.length === 0 && state.invoices.length === 0 && (
         <Card className="mb-6">
           <CardHeader>
@@ -100,6 +122,14 @@ export function DashboardView() {
               </Link>
             ))}
           </CardContent>
+          {mode === "database" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4">
+              <p className="text-sm text-muted-foreground">Just looking around? Fill this workspace with fictional customers, invoices and payments.</p>
+              <Button variant="outline" onClick={onLoadSample} disabled={loadingSample}>
+                {loadingSample ? "Loading…" : "Load sample data"}
+              </Button>
+            </div>
+          )}
         </Card>
       )}
 

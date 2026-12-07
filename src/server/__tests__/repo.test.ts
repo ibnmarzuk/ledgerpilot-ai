@@ -9,6 +9,7 @@ import * as repo from "@/server/repo";
 import { buildInvoiceViews } from "@/services/finance";
 import { reconcile } from "@/services/reconciliation";
 import { DEMO_TODAY } from "@/lib/dates";
+import { createSeedState } from "@/features/demo/seed";
 
 let db: repo.Db;
 let bizId: string;
@@ -148,4 +149,41 @@ test("simultaneous first sign-ins create exactly one business", async () => {
   const profile = async () => ({ email: "race@x.test", name: null });
   const ids = await Promise.all([1, 2, 3].map(() => repo.ensureBusinessForUser(db, { clerkUserId: "user_RACE", profile })));
   assert.equal(new Set(ids).size, 1);
+});
+
+test("sample data loads only into an empty workspace, is dated relative to today, and can be removed", async () => {
+  const id = await repo.ensureBusinessForUser(db, { clerkUserId: "user_SAMPLE", profile: async () => ({ email: null, name: "Sam" }) });
+  await assert.rejects(repo.clearSampleData(db, id), (e: unknown) => e instanceof repo.RepoError && e.status === 409);
+
+  await repo.loadSampleData(db, id, "2027-03-01");
+  const s = await repo.loadWorkspace(db, id);
+  assert.equal(s.business.name, "Sam's business"); // the user's business is not renamed
+  assert.equal(s.customers.length, 8);
+  assert.equal(s.invoices.length, 16);
+  const shiftDays = (Date.parse("2027-03-01") - Date.parse(DEMO_TODAY)) / 86_400_000;
+  assert.ok(shiftDays > 0);
+  const seedIssue = createSeedState().invoices.map((i) => i.issueDate).sort();
+  const gotIssue = s.invoices.map((i) => i.issueDate).sort();
+  assert.equal(Date.parse(gotIssue.at(-1)!) - Date.parse(seedIssue.at(-1)!), shiftDays * 86_400_000, "dates move with today");
+  for (const v of buildInvoiceViews(s, "2027-03-01")) assert.ok(Number.isInteger(v.totals.totalMinor));
+  assert.ok(s.auditLogs.some((a) => a.action === repo.SAMPLE_MARKER));
+
+  await assert.rejects(repo.loadSampleData(db, id, "2027-03-01"), (e: unknown) => e instanceof repo.RepoError && e.status === 409);
+
+  // another account is untouched
+  const other = await repo.ensureBusinessForUser(db, { clerkUserId: "user_SAMPLE2", profile: async () => ({ email: null, name: null }) });
+  assert.equal((await repo.loadWorkspace(db, other)).customers.length, 0);
+
+  await repo.clearSampleData(db, id);
+  const after = await repo.loadWorkspace(db, id);
+  assert.equal(after.customers.length + after.invoices.length + after.payments.length, 0);
+  await repo.loadSampleData(db, id, "2027-03-01"); // can be loaded again after clearing
+});
+
+test("a workspace with real records refuses sample data", async () => {
+  const id = await repo.ensureBusinessForUser(db, { clerkUserId: "user_REAL", profile: async () => ({ email: null, name: "Real" }) });
+  await repo.addCustomer(db, id, { name: "Actual client", contactName: "", email: "", phone: "", address: "", notes: "" });
+  await assert.rejects(repo.loadSampleData(db, id, "2027-03-01"), (e: unknown) => e instanceof repo.RepoError && e.status === 409);
+  await assert.rejects(repo.clearSampleData(db, id), (e: unknown) => e instanceof repo.RepoError && e.status === 409);
+  assert.equal((await repo.loadWorkspace(db, id)).customers.length, 1);
 });

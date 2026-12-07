@@ -61,6 +61,9 @@ interface WorkspaceContextValue {
   updateBusiness: (input: SettingsInput) => Promise<void>;
   logAgentRun: (run: Omit<AgentRun, "id" | "at">) => Promise<void>;
   resetDemo: () => Promise<void>;
+  /** Signed-in accounts only: fill an empty workspace with fictional sample data, or remove it again. */
+  loadSample: () => Promise<void>;
+  clearSample: () => Promise<void>;
 }
 
 interface RemoteResponse {
@@ -459,6 +462,16 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     commit(createSeedState());
   }, [commit, remote]);
 
+  const loadSample = React.useCallback(async (): Promise<void> => {
+    if (!isRemote()) throw new Error("Sample data is available in your account.");
+    await remote({ action: "loadSample" });
+  }, [remote]);
+
+  const clearSample = React.useCallback(async (): Promise<void> => {
+    if (!isRemote()) throw new Error("Sample data is available in your account.");
+    await remote({ action: "clearSample" });
+  }, [remote]);
+
   const value = React.useMemo<WorkspaceContextValue>(
     () => ({
       state,
@@ -478,8 +491,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       updateBusiness,
       logAgentRun,
       resetDemo,
+      loadSample,
+      clearSample,
     }),
-    [state, today, ready, mode, canReset, loadError, invoiceViews, addCustomer, addInvoice, issueInvoice, addPayment, confirmMatch, confirmMatches, rejectMatch, updateBusiness, logAgentRun, resetDemo],
+    [state, today, ready, mode, canReset, loadError, invoiceViews, addCustomer, addInvoice, issueInvoice, addPayment, confirmMatch, confirmMatches, rejectMatch, updateBusiness, logAgentRun, resetDemo, loadSample, clearSample],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

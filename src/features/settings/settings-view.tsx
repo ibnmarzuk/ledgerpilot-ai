@@ -16,7 +16,9 @@ import { useCapabilities } from "@/lib/use-capabilities";
 import { fieldErrors, settingsSchema } from "@/validation/schemas";
 
 export function SettingsView() {
-  const { state, updateBusiness, resetDemo, mode, canReset } = useWorkspace();
+  const { state, updateBusiness, resetDemo, clearSample, mode, canReset } = useWorkspace();
+  const hasSample = mode === "database" && state.auditLogs.some((l) => l.action === "sample.loaded");
+  const [clearOpen, setClearOpen] = React.useState(false);
   const { caps, loading } = useCapabilities();
   const toast = useToast();
   const b = state.business;
@@ -150,6 +152,11 @@ export function SettingsView() {
               <Button variant="outline" onClick={() => downloadFile("ledgerpilot-workspace.json", JSON.stringify(state, null, 2), "application/json")}>
                 <Download /> Export workspace JSON
               </Button>
+              {hasSample && (
+                <Button variant="danger" onClick={() => setClearOpen(true)}>
+                  <RotateCcw /> Remove sample data
+                </Button>
+              )}
               {(mode === "demo" || canReset) && (
                 <Button variant="danger" onClick={() => setResetOpen(true)}>
                   <RotateCcw /> Reset to seeded demo data
@@ -159,6 +166,22 @@ export function SettingsView() {
           </Card>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title="Remove sample data?"
+        description="This deletes every customer, invoice, payment, decision and history entry in this workspace, including anything you added after loading the sample. It cannot be undone."
+        confirmLabel="Remove everything"
+        onConfirm={async () => {
+          try {
+            await clearSample();
+            toast({ tone: "info", title: "Sample data removed" });
+          } catch (err) {
+            toast({ tone: "error", title: "Couldn't remove it", description: err instanceof Error ? err.message : undefined });
+          }
+        }}
+      />
 
       <ConfirmDialog
         open={resetOpen}

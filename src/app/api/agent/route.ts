@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generate, geminiModel, isGeminiConfigured } from "@/ai/gemini";
 import { AGENT_SYSTEM_PROMPT, buildAgentUserPrompt } from "@/ai/prompts";
+import { guardAi } from "@/server/ai-guard";
 import { agentRequestSchema } from "@/validation/schemas";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,9 @@ export const dynamic = "force-dynamic";
  * With no GEMINI_API_KEY this endpoint reports `mode: "demo"` and calls nothing.
  */
 export async function POST(request: Request) {
+  const limited = await guardAi(request, "agent", 20, 10 * 60_000);
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await request.json();

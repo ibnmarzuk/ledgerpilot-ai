@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generate, geminiModel, isGeminiConfigured } from "@/ai/gemini";
 import { EXTRACTION_SYSTEM_PROMPT } from "@/ai/prompts";
+import { guardAi } from "@/server/ai-guard";
 import { extractedReceiptSchema } from "@/validation/schemas";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,9 @@ const ALLOWED = new Set(["image/png", "image/jpeg", "image/webp", "application/p
  * response says so.
  */
 export async function POST(request: Request) {
+  const limited = await guardAi(request, "receipt", 8, 10 * 60_000);
+  if (limited) return limited;
+
   if (!isGeminiConfigured()) {
     return NextResponse.json(
       { mode: "unavailable", extracted: null, message: "AI extraction is not configured (no GEMINI_API_KEY). Enter the payment details manually." },

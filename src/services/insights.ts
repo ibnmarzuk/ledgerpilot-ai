@@ -51,7 +51,7 @@ export function buildInsights(
       tone: "warning",
       title: `${pluralize(needsReview, "payment")} awaiting reconciliation — ${formatMoney(summary.unmatchedMinor)}`,
       body: exact.length
-        ? `${pluralize(exact.length, "exact match", "exact matches")} ready for your confirmation. ${recon.unmatched.length ? `${pluralize(recon.unmatched.length, "payment")} have no viable match.` : ""}`
+        ? `${pluralize(exact.length, "exact match", "exact matches")} ready for your confirmation. ${recon.unmatched.length ? `${recon.unmatched.length === 1 ? "1 payment has" : `${recon.unmatched.length} payments have`} no viable match.` : ""}`
         : `No exact matches — ${pluralize(recon.suggestions.length, "suggestion")} need a human decision.`,
       href: "/reconciliation",
       cta: "Open reconciliation",
