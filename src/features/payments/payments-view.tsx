@@ -155,7 +155,7 @@ function PaymentDetail({ payment, onClose }: { payment: Payment | null; onClose:
             <dl className="space-y-3 text-sm">
               {[
                 ["Reference", payment.reference || "—"],
-                ["Source", payment.source === "bank_feed" ? "Bank feed (demo)" : payment.source === "receipt" ? "Receipt upload" : "Manual entry"],
+                ["Source", payment.source === "bank_feed" ? "Bank feed" : payment.source === "receipt" ? "Receipt upload" : "Manual entry"],
                 ["Customer", customer?.name ?? "Not linked"],
                 ["Notes", payment.narration || "—"],
               ].map(([k, v]) => (

@@ -84,16 +84,16 @@ export function FinanceAgentView() {
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-xs">
         {aiOn ? (
           <>
-            <Badge tone="primary" dot>Gemini connected</Badge>
+            <Badge tone="primary" dot>AI on</Badge>
             <span className="text-muted-foreground">
               Numbers come from your data. {caps?.model} only re-words them — it cannot read, change, confirm or create anything.
             </span>
           </>
         ) : (
           <>
-            <Badge tone="warning"><FlaskConical className="size-3" /> Demo mode — no AI model</Badge>
+            <Badge tone="neutral"><FlaskConical className="size-3" /> Built-in answers</Badge>
             <span className="text-muted-foreground">
-              No <code className="font-mono text-foreground/80">GEMINI_API_KEY</code> is configured, so <b className="text-foreground">no external model is called</b>. Every answer below is computed by deterministic rules on your workspace data.
+              The AI model is not switched on, so <b className="text-foreground">nothing is sent to an external service</b>. Every answer below is worked out directly from your own records.
             </span>
           </>
         )}

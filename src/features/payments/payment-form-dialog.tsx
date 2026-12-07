@@ -229,7 +229,7 @@ export function PaymentFormDialog({
             <Textarea id="p-notes" value={values.narration} onChange={set("narration")} />
           </Field>
           <div className="flex items-center justify-between gap-3 pt-2">
-            <p className="text-[11px] text-muted-foreground">{state.customers.length} customers · demo data</p>
+            <p className="text-[11px] text-muted-foreground">{state.customers.length} customers</p>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancel
