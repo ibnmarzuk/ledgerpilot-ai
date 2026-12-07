@@ -35,17 +35,27 @@ export function CustomerFormDialog({
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setValues((v) => ({ ...v, [k]: e.target.value }));
 
-  const submit = (e: React.FormEvent) => {
+  const [saving, setSaving] = React.useState(false);
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const parsed = customerSchema.safeParse(values);
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error));
       return;
     }
-    const customer = addCustomer(parsed.data);
-    toast({ tone: "success", title: "Customer added", description: customer.name });
-    onCreated?.(customer);
-    onOpenChange(false);
+    setSaving(true);
+    try {
+      const customer = await addCustomer(parsed.data);
+      toast({ tone: "success", title: "Customer added", description: customer.name });
+      onCreated?.(customer);
+      onOpenChange(false);
+    } catch (err) {
+      toast({ tone: "error", title: "Couldn't save customer", description: err instanceof Error ? err.message : undefined });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (

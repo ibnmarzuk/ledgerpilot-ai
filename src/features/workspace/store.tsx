@@ -38,19 +38,33 @@ interface WorkspaceContextValue {
   state: WorkspaceState;
   today: string;
   ready: boolean;
+  /** "demo": browser-only fictional data. "database": server-persisted workspace. */
+  mode: "demo" | "database";
   invoiceViews: InvoiceView[];
-  addCustomer: (input: CustomerInput) => Customer;
-  addInvoice: (input: InvoiceInput) => Invoice;
-  issueInvoice: (invoiceId: string) => void;
-  addPayment: (input: PaymentInput) => Payment;
+  /**
+   * Actions are async. In database mode they are validated and applied on the server and the
+   * returned snapshot replaces local state; a rejected action throws an Error with a user-safe message.
+   */
+  addCustomer: (input: CustomerInput) => Promise<Customer>;
+  addInvoice: (input: InvoiceInput) => Promise<Invoice>;
+  issueInvoice: (invoiceId: string) => Promise<void>;
+  addPayment: (input: PaymentInput) => Promise<Payment>;
   /** Human-confirmed match: applies the payment to the invoice and writes an audit trail. */
-  confirmMatch: (suggestion: MatchSuggestion) => boolean;
-  confirmMatches: (suggestions: MatchSuggestion[]) => number;
+  confirmMatch: (suggestion: MatchSuggestion) => Promise<boolean>;
+  confirmMatches: (suggestions: MatchSuggestion[]) => Promise<number>;
   /** Human-rejected suggestion: it will not be suggested again. */
-  rejectMatch: (suggestion: MatchSuggestion) => void;
-  updateBusiness: (input: SettingsInput) => void;
-  logAgentRun: (run: Omit<AgentRun, "id" | "at">) => void;
-  resetDemo: () => void;
+  rejectMatch: (suggestion: MatchSuggestion) => Promise<void>;
+  updateBusiness: (input: SettingsInput) => Promise<void>;
+  logAgentRun: (run: Omit<AgentRun, "id" | "at">) => Promise<void>;
+  resetDemo: () => Promise<void>;
+}
+
+interface RemoteResponse {
+  ok: boolean;
+  id?: string;
+  count?: number;
+  today: string;
+  state: WorkspaceState;
 }
 
 const WorkspaceContext = React.createContext<WorkspaceContextValue | null>(null);
@@ -122,8 +136,11 @@ function applyConfirm(s: WorkspaceState, sug: MatchSuggestion, today: string): W
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = React.useState<WorkspaceState>(() => createSeedState());
   const [ready, setReady] = React.useState(false);
+  const [mode, setMode] = React.useState<"demo" | "database">("demo");
+  const [today, setToday] = React.useState(DEMO_TODAY);
+  const modeRef = React.useRef<"demo" | "database">("demo");
+  const todayRef = React.useRef(DEMO_TODAY);
   const stateRef = React.useRef(state);
-  const today = DEMO_TODAY;
 
   const commit = React.useCallback((next: WorkspaceState) => {
     stateRef.current = next;
@@ -132,33 +149,92 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   // Load persisted demo data after mount (keeps SSR and first client render identical).
   React.useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed: unknown = JSON.parse(raw);
-        if (isWorkspaceState(parsed)) commit(parsed);
+    let cancelled = false;
+    (async () => {
+      // 1) Server-persisted workspace, when the deployment has persistence enabled.
+      try {
+        const status = await fetch("/api/status", { cache: "no-store" });
+        const caps = status.ok ? ((await status.json()) as { persistence?: boolean }) : null;
+        const res = caps?.persistence ? await fetch("/api/workspace", { cache: "no-store" }) : null;
+        if (res?.ok) {
+          const data = (await res.json()) as { today: string; state: WorkspaceState };
+          if (!cancelled && isWorkspaceState(data.state)) {
+            modeRef.current = "database";
+            todayRef.current = data.today;
+            setMode("database");
+            setToday(data.today);
+            commit(data.state);
+            setReady(true);
+            return;
+          }
+        }
+      } catch {
+        /* offline or no API — fall through to demo mode */
       }
-    } catch {
-      /* corrupted storage — fall back to seed */
-    }
-    setReady(true);
+      if (cancelled) return;
+      // 2) Browser-only demo workspace.
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed: unknown = JSON.parse(raw);
+          if (isWorkspaceState(parsed)) commit(parsed);
+        }
+      } catch {
+        /* corrupted storage — fall back to seed */
+      }
+      setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [commit]);
 
+  // Demo mode only: database mode never writes the workspace to the browser.
   React.useEffect(() => {
-    if (!ready) return;
+    if (!ready || mode !== "demo") return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       /* storage full or blocked — non-fatal in demo mode */
     }
-  }, [state, ready]);
+  }, [state, ready, mode]);
 
   const invoiceViews = React.useMemo(() => buildInvoiceViews(state, today), [state, today]);
 
+  /** POST one validated action; on success the server's fresh snapshot becomes the local state. */
+  const remote = React.useCallback(
+    async (body: Record<string, unknown>): Promise<RemoteResponse> => {
+      let res: Response;
+      try {
+        res = await fetch("/api/workspace", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch {
+        throw new Error("Couldn't reach the server. Check your connection and try again.");
+      }
+      const data = (await res.json().catch(() => ({}))) as Partial<RemoteResponse> & { error?: string };
+      if (!res.ok || !data.state) throw new Error(data.error ?? "The server rejected this change.");
+      todayRef.current = data.today ?? todayRef.current;
+      setToday(todayRef.current);
+      commit(data.state);
+      return data as RemoteResponse;
+    },
+    [commit],
+  );
+
+  const isRemote = () => modeRef.current === "database";
+  const todayNow = () => todayRef.current;
+
   const addCustomer = React.useCallback(
-    (input: CustomerInput): Customer => {
+    async (input: CustomerInput): Promise<Customer> => {
+      if (isRemote()) {
+        const r = await remote({ action: "addCustomer", input });
+        return r.state.customers.find((c) => c.id === r.id)!;
+      }
       const s = stateRef.current;
-      const customer: Customer = { id: uid("cus"), createdAt: today, ...input };
+      const customer: Customer = { id: uid("cus"), createdAt: todayNow(), ...input };
       commit({
         ...s,
         customers: [customer, ...s.customers],
@@ -166,11 +242,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       });
       return customer;
     },
-    [commit, today],
+    [commit, remote],
   );
 
   const addInvoice = React.useCallback(
-    (input: InvoiceInput): Invoice => {
+    async (input: InvoiceInput): Promise<Invoice> => {
+      if (isRemote()) {
+        const r = await remote({ action: "addInvoice", input });
+        return r.state.invoices.find((i) => i.id === r.id)!;
+      }
       const s = stateRef.current;
       const created: Invoice = {
         id: uid("inv"),
@@ -181,7 +261,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         dueDate: input.dueDate,
         taxRateBps: input.taxRateBps,
         notes: input.notes,
-        createdAt: today,
+        createdAt: todayNow(),
         items: input.items.map((i) => ({ id: uid("itm"), ...i })),
       };
       const customerName = s.customers.find((c) => c.id === created.customerId)?.name ?? "customer";
@@ -200,11 +280,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       });
       return created;
     },
-    [commit, today],
+    [commit, remote],
   );
 
   const issueInvoice = React.useCallback(
-    (invoiceId: string) => {
+    async (invoiceId: string): Promise<void> => {
+      if (isRemote()) {
+        await remote({ action: "issueInvoice", invoiceId });
+        return;
+      }
       const s = stateRef.current;
       const inv = s.invoices.find((i) => i.id === invoiceId);
       if (!inv || inv.status !== "draft") return;
@@ -214,11 +298,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         auditLogs: [auditEntry("invoice.sent", "invoice", invoiceId, `${inv.number} issued`), ...s.auditLogs],
       });
     },
-    [commit],
+    [commit, remote],
   );
 
   const addPayment = React.useCallback(
-    (input: PaymentInput): Payment => {
+    async (input: PaymentInput): Promise<Payment> => {
+      if (isRemote()) {
+        const r = await remote({ action: "addPayment", input });
+        return r.state.payments.find((p) => p.id === r.id)!;
+      }
       const s = stateRef.current;
       const payment: Payment = { id: uid("pay"), ...input };
       const inv = payment.invoiceId ? s.invoices.find((i) => i.id === payment.invoiceId) : undefined;
@@ -237,37 +325,51 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       });
       return payment;
     },
-    [commit],
-  );
-
-  const confirmMatch = React.useCallback(
-    (suggestion: MatchSuggestion): boolean => {
-      const s = stateRef.current;
-      const next = applyConfirm(s, suggestion, today);
-      if (next === s) return false;
-      commit(next);
-      return true;
-    },
-    [commit, today],
+    [commit, remote],
   );
 
   const confirmMatches = React.useCallback(
-    (suggestions: MatchSuggestion[]): number => {
+    async (suggestions: MatchSuggestion[]): Promise<number> => {
+      if (suggestions.length === 0) return 0;
+      if (isRemote()) {
+        // The server re-scores every pair from fresh data; only the pair identity is sent.
+        const r = await remote({
+          action: "confirmMatches",
+          pairs: suggestions.map((x) => ({ paymentId: x.paymentId, invoiceId: x.invoiceId })),
+        });
+        return r.count ?? 0;
+      }
       let cur = stateRef.current;
       let count = 0;
       for (const sug of suggestions) {
-        const next = applyConfirm(cur, sug, today);
+        const next = applyConfirm(cur, sug, todayNow());
         if (next !== cur) count++;
         cur = next;
       }
       if (count > 0) commit(cur);
       return count;
     },
-    [commit, today],
+    [commit, remote],
+  );
+
+  const confirmMatch = React.useCallback(
+    async (suggestion: MatchSuggestion): Promise<boolean> => {
+      try {
+        return (await confirmMatches([suggestion])) > 0;
+      } catch (e) {
+        if (isRemote()) return false; // stale/invalid on the server — caller shows "no longer valid"
+        throw e;
+      }
+    },
+    [confirmMatches],
   );
 
   const rejectMatch = React.useCallback(
-    (sug: MatchSuggestion) => {
+    async (sug: MatchSuggestion): Promise<void> => {
+      if (isRemote()) {
+        await remote({ action: "rejectMatch", paymentId: sug.paymentId, invoiceId: sug.invoiceId });
+        return;
+      }
       const s = stateRef.current;
       const record: ReconciliationMatch = {
         id: uid("mat"),
@@ -290,11 +392,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         ],
       });
     },
-    [commit],
+    [commit, remote],
   );
 
   const updateBusiness = React.useCallback(
-    (input: SettingsInput) => {
+    async (input: SettingsInput): Promise<void> => {
+      if (isRemote()) {
+        await remote({ action: "updateBusiness", input });
+        return;
+      }
       const s = stateRef.current;
       commit({
         ...s,
@@ -302,26 +408,39 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         auditLogs: [auditEntry("settings.updated", "settings", "business", "Business settings updated"), ...s.auditLogs],
       });
     },
-    [commit],
+    [commit, remote],
   );
 
   const logAgentRun = React.useCallback(
-    (run: Omit<AgentRun, "id" | "at">) => {
+    async (run: Omit<AgentRun, "id" | "at">): Promise<void> => {
+      if (isRemote()) {
+        try {
+          await remote({ action: "logAgentRun", run });
+        } catch {
+          /* history is best-effort; never block the answer */
+        }
+        return;
+      }
       const s = stateRef.current;
       commit({ ...s, agentRuns: [{ id: uid("run"), at: nowIso(), ...run }, ...s.agentRuns].slice(0, 50) });
     },
-    [commit],
+    [commit, remote],
   );
 
-  const resetDemo = React.useCallback(() => {
+  const resetDemo = React.useCallback(async (): Promise<void> => {
+    if (isRemote()) {
+      await remote({ action: "resetDemo" });
+      return;
+    }
     commit(createSeedState());
-  }, [commit]);
+  }, [commit, remote]);
 
   const value = React.useMemo<WorkspaceContextValue>(
     () => ({
       state,
       today,
       ready,
+      mode,
       invoiceViews,
       addCustomer,
       addInvoice,
@@ -334,7 +453,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       logAgentRun,
       resetDemo,
     }),
-    [state, today, ready, invoiceViews, addCustomer, addInvoice, issueInvoice, addPayment, confirmMatch, confirmMatches, rejectMatch, updateBusiness, logAgentRun, resetDemo],
+    [state, today, ready, mode, invoiceViews, addCustomer, addInvoice, issueInvoice, addPayment, confirmMatch, confirmMatches, rejectMatch, updateBusiness, logAgentRun, resetDemo],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

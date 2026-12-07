@@ -210,11 +210,15 @@ export function InvoiceDetail() {
         open={issueOpen}
         onOpenChange={setIssueOpen}
         title={`Issue ${invoice.number}?`}
-        description="Issued invoices count as revenue and receivables. In demo mode no email is sent."
+        description="Issued invoices count as revenue and receivables. No email is sent."
         confirmLabel="Issue invoice"
-        onConfirm={() => {
-          issueInvoice(invoice.id);
-          toast({ tone: "success", title: `${invoice.number} issued` });
+        onConfirm={async () => {
+          try {
+            await issueInvoice(invoice.id);
+            toast({ tone: "success", title: `${invoice.number} issued` });
+          } catch (err) {
+            toast({ tone: "error", title: "Couldn't issue invoice", description: err instanceof Error ? err.message : undefined });
+          }
         }}
       >
         <p>

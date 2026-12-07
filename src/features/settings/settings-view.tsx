@@ -16,7 +16,7 @@ import { useCapabilities } from "@/lib/use-capabilities";
 import { fieldErrors, settingsSchema } from "@/validation/schemas";
 
 export function SettingsView() {
-  const { state, updateBusiness, resetDemo } = useWorkspace();
+  const { state, updateBusiness, resetDemo, mode } = useWorkspace();
   const { caps, loading } = useCapabilities();
   const toast = useToast();
   const b = state.business;
@@ -29,7 +29,7 @@ export function SettingsView() {
     setValues({ name: b.name, email: b.email, tax: String(b.defaultTaxBps / 100), terms: String(b.paymentTermsDays) });
   }, [b.name, b.email, b.defaultTaxBps, b.paymentTermsDays]);
 
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const taxNum = Number(values.tax);
     const termsNum = Number(values.terms);
@@ -45,12 +45,16 @@ export function SettingsView() {
       return;
     }
     setErrors({});
-    updateBusiness(parsed.data);
-    toast({ tone: "success", title: "Settings saved" });
+    try {
+      await updateBusiness(parsed.data);
+      toast({ tone: "success", title: "Settings saved" });
+    } catch (err) {
+      toast({ tone: "error", title: "Couldn't save settings", description: err instanceof Error ? err.message : undefined });
+    }
   };
 
   const integrations = [
-    { icon: Database, name: "Neon PostgreSQL", on: caps?.database, env: "DATABASE_URL", offText: "Demo mode — data lives in this browser only.", onText: "Connected. Run db:migrate to apply the schema." },
+    { icon: Database, name: "Neon PostgreSQL", on: caps?.database, env: "DATABASE_URL", offText: "Demo mode — data lives in this browser only.", onText: caps?.persistence ? "Connected — workspace data is saved to the database." : "Connected, but writes are disabled until sign-in is added (set ALLOW_UNAUTHENTICATED_DB=true to opt in)." },
     { icon: Sparkles, name: "Gemini AI", on: caps?.ai, env: "GEMINI_API_KEY", offText: "Not configured — Finance Agent runs in transparent demo mode; receipt extraction is off.", onText: `Connected (${caps?.model}). Used for wording and receipt extraction only.` },
     { icon: KeyRound, name: "Clerk authentication", on: caps?.auth, env: "CLERK_SECRET_KEY", offText: "Not configured — the app uses a single demo operator.", onText: "Keys detected." },
   ];
@@ -138,8 +142,8 @@ export function SettingsView() {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle>Demo data</CardTitle>
-                <CardDescription>Stored only in this browser (localStorage)</CardDescription>
+                <CardTitle>{mode === "database" ? "Workspace data" : "Demo data"}</CardTitle>
+                <CardDescription>{mode === "database" ? "Stored in your PostgreSQL database" : "Stored only in this browser (localStorage)"}</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
@@ -158,11 +162,15 @@ export function SettingsView() {
         open={resetOpen}
         onOpenChange={setResetOpen}
         title="Reset demo data?"
-        description="All invoices, customers, payments and decisions you created in this browser will be replaced with the original seeded data."
+        description={mode === "database" ? "All workspace data in the database will be deleted and replaced with the original seeded demo data. This cannot be undone." : "All invoices, customers, payments and decisions you created in this browser will be replaced with the original seeded data."}
         confirmLabel="Reset data"
-        onConfirm={() => {
-          resetDemo();
-          toast({ tone: "info", title: "Demo data reset" });
+        onConfirm={async () => {
+          try {
+            await resetDemo();
+            toast({ tone: "info", title: "Demo data reset" });
+          } catch (err) {
+            toast({ tone: "error", title: "Couldn't reset", description: err instanceof Error ? err.message : undefined });
+          }
         }}
       />
     </>

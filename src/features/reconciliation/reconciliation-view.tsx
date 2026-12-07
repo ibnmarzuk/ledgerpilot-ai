@@ -36,10 +36,19 @@ export function ReconciliationView() {
   const decisions = state.auditLogs.filter((l) => l.entityType === "match").slice(0, 6);
   const unmatchedMinor = [...recon.suggestions.map((s) => paymentOf(s.paymentId)), ...recon.unmatched].reduce((s, p) => s + p.amountMinor, 0);
 
-  const doConfirm = (s: MatchSuggestion) => {
+  const doReject = async (x: MatchSuggestion) => {
+    try {
+      await rejectMatch(x);
+      toast({ tone: "info", title: "Suggestion rejected", description: "It won't be suggested again." });
+    } catch (err) {
+      toast({ tone: "error", title: "Couldn't reject suggestion", description: err instanceof Error ? err.message : undefined });
+    }
+  };
+
+  const doConfirm = async (s: MatchSuggestion) => {
     const inv = invoiceOf(s.invoiceId);
     const pay = paymentOf(s.paymentId);
-    if (confirmMatch(s)) toast({ tone: "success", title: `Matched to ${inv.number}`, description: `${formatMoney(pay.amountMinor)} from ${pay.payerName}` });
+    if (await confirmMatch(s)) toast({ tone: "success", title: `Matched to ${inv.number}`, description: `${formatMoney(pay.amountMinor)} from ${pay.payerName}` });
     else toast({ tone: "error", title: "Match could not be applied", description: "The invoice or payment changed. Review the updated suggestion." });
   };
 
@@ -80,14 +89,14 @@ export function ReconciliationView() {
           {exact.length > 0 && (
             <Section title="Exact matches" description="Reference and amount agree — confirm in one click.">
               {exact.map((s) => (
-                <SuggestionCard key={s.paymentId} suggestion={s} payment={paymentOf(s.paymentId)} invoice={invoiceOf(s.invoiceId)} alternatives={recon.alternatives[s.paymentId] ?? []} invoiceOf={invoiceOf} onConfirm={setPending} onReject={(x) => { rejectMatch(x); toast({ tone: "info", title: "Suggestion rejected", description: "It won't be suggested again." }); }} />
+                <SuggestionCard key={s.paymentId} suggestion={s} payment={paymentOf(s.paymentId)} invoice={invoiceOf(s.invoiceId)} alternatives={recon.alternatives[s.paymentId] ?? []} invoiceOf={invoiceOf} onConfirm={setPending} onReject={doReject} />
               ))}
             </Section>
           )}
           {review.length > 0 && (
             <Section title="Needs your review" description="Plausible, but not certain. Check the reasons before confirming.">
               {review.map((s) => (
-                <SuggestionCard key={s.paymentId} suggestion={s} payment={paymentOf(s.paymentId)} invoice={invoiceOf(s.invoiceId)} alternatives={recon.alternatives[s.paymentId] ?? []} invoiceOf={invoiceOf} onConfirm={setPending} onReject={(x) => { rejectMatch(x); toast({ tone: "info", title: "Suggestion rejected", description: "It won't be suggested again." }); }} />
+                <SuggestionCard key={s.paymentId} suggestion={s} payment={paymentOf(s.paymentId)} invoice={invoiceOf(s.invoiceId)} alternatives={recon.alternatives[s.paymentId] ?? []} invoiceOf={invoiceOf} onConfirm={setPending} onReject={doReject} />
               ))}
             </Section>
           )}
@@ -129,7 +138,7 @@ export function ReconciliationView() {
         title="Confirm this match?"
         description="This applies the payment to the invoice and changes its balance. The decision is recorded in the audit log."
         confirmLabel="Confirm match"
-        onConfirm={() => pending && doConfirm(pending)}
+        onConfirm={async () => { if (pending) await doConfirm(pending); }}
       >
         {pending && <ConfirmSummary suggestion={pending} payment={paymentOf(pending.paymentId)} invoice={invoiceOf(pending.invoiceId)} />}
       </ConfirmDialog>
@@ -140,9 +149,13 @@ export function ReconciliationView() {
         title={`Confirm ${pluralize(exact.length, "exact match", "exact matches")}?`}
         description="Each payment below will be applied to its invoice. You can review every pairing before confirming."
         confirmLabel={`Confirm ${exact.length}`}
-        onConfirm={() => {
-          const n = confirmMatches(exact);
-          toast({ tone: "success", title: `${pluralize(n, "match", "matches")} confirmed` });
+        onConfirm={async () => {
+          try {
+            const n = await confirmMatches(exact);
+            toast({ tone: "success", title: `${pluralize(n, "match", "matches")} confirmed` });
+          } catch (err) {
+            toast({ tone: "error", title: "Couldn't confirm matches", description: err instanceof Error ? err.message : undefined });
+          }
         }}
       >
         <ul className="space-y-2">

@@ -22,7 +22,7 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel: string;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   children?: React.ReactNode;
 }) {
   return (

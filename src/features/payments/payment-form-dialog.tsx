@@ -111,7 +111,9 @@ export function PaymentFormDialog({
     }
   }
 
-  const submit = (e: React.FormEvent) => {
+  const [saving, setSaving] = React.useState(false);
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amountMinor = parseMoneyToMinor(values.amount);
     const next: Record<string, string> = {};
@@ -136,13 +138,21 @@ export function PaymentFormDialog({
       setErrors(next);
       return;
     }
-    const p = addPayment({ ...parsed.data, ...(fileName ? {} : {}) });
-    toast({
-      tone: "success",
-      title: `Payment of ${formatMoney(p.amountMinor)} recorded`,
-      description: p.invoiceId ? `Applied to ${linked?.number}` : "Unmatched — review it in Reconciliation",
-    });
-    onOpenChange(false);
+    if (saving) return;
+    setSaving(true);
+    try {
+      const p = await addPayment(parsed.data);
+      toast({
+        tone: "success",
+        title: `Payment of ${formatMoney(p.amountMinor)} recorded`,
+        description: p.invoiceId ? `Applied to ${linked?.number}` : "Unmatched — review it in Reconciliation",
+      });
+      onOpenChange(false);
+    } catch (err) {
+      toast({ tone: "error", title: "Couldn't record payment", description: err instanceof Error ? err.message : undefined });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (

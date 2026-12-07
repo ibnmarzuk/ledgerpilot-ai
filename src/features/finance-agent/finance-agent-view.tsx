@@ -235,11 +235,15 @@ export function FinanceAgentView() {
         title={confirm?.action.label ?? "Confirm"}
         description="The Finance Agent cannot do this on its own. You are approving each pairing below."
         confirmLabel="Yes, confirm"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!confirm) return;
-          const n = confirmMatches(confirm.action.suggestions);
-          setTurns((t) => t.map((x) => (x.id === confirm.turnId ? { ...x, actionDone: n } : x)));
-          toast({ tone: "success", title: `${pluralize(n, "match", "matches")} confirmed` });
+          try {
+            const n = await confirmMatches(confirm.action.suggestions);
+            setTurns((t) => t.map((x) => (x.id === confirm.turnId ? { ...x, actionDone: n } : x)));
+            toast({ tone: "success", title: `${pluralize(n, "match", "matches")} confirmed` });
+          } catch (err) {
+            toast({ tone: "error", title: "Couldn't confirm matches", description: err instanceof Error ? err.message : undefined });
+          }
         }}
       >
         <ul className="space-y-2">

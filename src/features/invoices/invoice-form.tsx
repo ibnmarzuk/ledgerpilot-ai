@@ -29,7 +29,7 @@ const blankItem = (): DraftItem => ({ key: uid("row"), description: "", quantity
 export function InvoiceForm({ initialCustomerId }: { initialCustomerId?: string }) {
   const router = useRouter();
   const toast = useToast();
-  const { state, today, addInvoice } = useWorkspace();
+  const { state, today, addInvoice, mode } = useWorkspace();
 
   const [customerId, setCustomerId] = React.useState(initialCustomerId ?? "");
   const [issueDate, setIssueDate] = React.useState(today);
@@ -58,7 +58,9 @@ export function InvoiceForm({ initialCustomerId }: { initialCustomerId?: string 
 
   const updateItem = (key: string, patch: Partial<DraftItem>) => setItems((cur) => cur.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
-  const submit = (status: "draft" | "issued") => (e: React.SyntheticEvent) => {
+  const [saving, setSaving] = React.useState(false);
+
+  const submit = (status: "draft" | "issued") => async (e: React.SyntheticEvent) => {
     e.preventDefault();
     const itemErrors: Record<string, string> = {};
     items.forEach((it, idx) => {
@@ -73,9 +75,16 @@ export function InvoiceForm({ initialCustomerId }: { initialCustomerId?: string 
       toast({ tone: "error", title: "Check the highlighted fields" });
       return;
     }
-    const inv = addInvoice(result.data);
-    toast({ tone: "success", title: `${inv.number} ${status === "draft" ? "saved as draft" : "created"}`, description: formatMoney(computeTotals(inv.items, inv.taxRateBps).totalMinor) });
-    router.push(`/invoices/${inv.id}`);
+    if (saving) return;
+    setSaving(true);
+    try {
+      const inv = await addInvoice(result.data);
+      toast({ tone: "success", title: `${inv.number} ${status === "draft" ? "saved as draft" : "created"}`, description: formatMoney(computeTotals(inv.items, inv.taxRateBps).totalMinor) });
+      router.push(`/invoices/${inv.id}`);
+    } catch (err) {
+      toast({ tone: "error", title: "Couldn't save invoice", description: err instanceof Error ? err.message : undefined });
+      setSaving(false);
+    }
   };
 
   return (
@@ -198,10 +207,10 @@ export function InvoiceForm({ initialCustomerId }: { initialCustomerId?: string 
                 </div>
               </dl>
               <div className="flex flex-col gap-2 pt-2">
-                <Button type="submit" variant="primary" size="lg">
-                  Create & issue invoice
+                <Button type="submit" variant="primary" size="lg" disabled={saving}>
+                  {saving ? "Saving…" : "Create & issue invoice"}
                 </Button>
-                <Button type="button" variant="secondary" onClick={submit("draft")}>
+                <Button type="button" variant="secondary" disabled={saving} onClick={submit("draft")}>
                   Save as draft
                 </Button>
                 <Button asChild variant="ghost">
@@ -209,7 +218,7 @@ export function InvoiceForm({ initialCustomerId }: { initialCustomerId?: string 
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Demo mode: invoices are stored in this browser only. No email is sent.
+                {mode === "database" ? "Saved to your workspace database. No email is sent." : "Demo mode: invoices are stored in this browser only. No email is sent."}
               </p>
             </CardContent>
           </Card>

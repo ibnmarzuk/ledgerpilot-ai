@@ -10,7 +10,7 @@ Invoices · customers · payments · explainable reconciliation · a grounded Fi
 ```bash
 npm install
 npm run dev        # http://localhost:3000  → /dashboard
-npm test           # 23 unit tests (money, invoice status, reconciliation, agent)
+npm test           # 33 tests (money, invoice status, reconciliation, agent, DB repository)
 npm run build
 ```
 
@@ -22,7 +22,7 @@ Copy `.env.example` to `.env.local`:
 
 | Variable | Enables |
 |---|---|
-| `DATABASE_URL` | Neon PostgreSQL via Drizzle (`npm run db:migrate`) |
+| `DATABASE_URL` + `ALLOW_UNAUTHENTICATED_DB=true` | Persist everything in Neon PostgreSQL via Drizzle (`npm run db:migrate` first). Both are required: sign-in is not wired yet, so writes stay off unless you opt in. `DEMO_SEED=true` seeds the fictional business. |
 | `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | Receipt extraction + Finance Agent wording |
 | `CLERK_*` | Authentication (not yet wired) |
 
@@ -41,7 +41,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 **Implemented & verified** (typecheck, build, 23 unit tests, scripted browser run over all routes and key flows, mobile overflow checks): all 8 routes + invoice/customer detail, invoice creation with validation, partial payments, reconciliation (confirm / reject / manual link / bulk), Finance Agent (demo + Gemini path), reports + CSV, settings, notifications, responsive shell.
 
 **Not yet done / honest gaps**
-- Database layer is schema + migration only; the UI runs on the local demo store. Not tested against a live Neon database.
+- The database layer is implemented (`src/server/repo.ts`, `/api/workspace`) and tested against real Postgres semantics via embedded PGlite (10 repository tests + browser e2e). It has **not** been run against a live Neon database yet. Neon's HTTP driver has no interactive transactions, so multi-step writes use guarded statements instead.
 - Clerk auth is not integrated; there is a single demo operator.
 - Gemini paths (`/api/agent`, `/api/extract-receipt`) are implemented but **untested against the real API** (no key available).
 - No email/PDF, bank feeds, multi-currency, rate limiting or role permissions.

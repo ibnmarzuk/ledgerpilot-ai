@@ -7,7 +7,7 @@ import { useWorkspace } from "@/features/workspace/store";
 import { initials } from "@/lib/utils";
 
 export function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
-  const { state } = useWorkspace();
+  const { state, mode } = useWorkspace();
   return (
     <div className="flex h-full flex-col px-4 py-5">
       <Logo className="mb-8 px-1" />
@@ -18,10 +18,12 @@ export function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <div className="rounded-lg border border-primary/20 bg-primary/[0.06] p-3">
           <div className="flex items-center gap-2 text-xs font-medium text-primary">
             <FlaskConical className="size-3.5" />
-            Demo workspace
+            {mode === "database" ? "Database workspace" : "Demo workspace"}
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-            Fictional data stored only in this browser. Connect a database and Clerk to go live.
+            {mode === "database"
+              ? "Changes are validated on the server and saved to PostgreSQL. Sign-in is not enabled yet."
+              : "Fictional data stored only in this browser. Connect a database and Clerk to go live."}
           </p>
         </div>
         <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-2.5">

@@ -14,7 +14,7 @@ import { useWorkspace } from "@/features/workspace/store";
 
 export function Topbar() {
   const [navOpen, setNavOpen] = React.useState(false);
-  const { today } = useWorkspace();
+  const { today, mode } = useWorkspace();
 
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/75 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
@@ -31,9 +31,11 @@ export function Topbar() {
 
       <div className="hidden items-center gap-2 lg:flex">
         <Badge tone="primary" dot>
-          Demo mode
+          {mode === "database" ? "Saved to database" : "Demo mode"}
         </Badge>
-        <span className="text-xs text-muted-foreground">Workspace date pinned to {formatDate(today, "long")}</span>
+        <span className="text-xs text-muted-foreground">
+          {mode === "database" ? `Today is ${formatDate(today, "long")}` : `Workspace date pinned to ${formatDate(today, "long")}`}
+        </span>
       </div>
 
       <div className="ml-auto flex items-center gap-1.5">
