@@ -99,6 +99,9 @@ export async function loadSampleData(db: Db, businessId: string, today: string):
   const [p] = await db.select({ n: sql<number>`count(*)::int` }).from(s.payments).where(eq(s.payments.businessId, businessId));
   if ((c?.n ?? 0) + (i?.n ?? 0) + (p?.n ?? 0) > 0) throw new RepoError("Sample data can only be loaded into an empty workspace", 409);
   const seed = createSeedState();
+  // Sample amounts are fictional numbers; label them in the workspace's own currency.
+  const [biz] = await db.select({ currency: s.businesses.currency }).from(s.businesses).where(eq(s.businesses.id, businessId));
+  if (biz) seed.business.currency = biz.currency;
   await insertSeedRecords(db, businessId, seed, daysBetween(DEMO_TODAY, today));
   await db.insert(s.auditLogs).values({ businessId, action: SAMPLE_MARKER, entityType: "business", entityId: businessId, summary: "Loaded sample data", metadata: { actor: ACTOR } });
 }
@@ -452,7 +455,14 @@ export async function rejectMatch(db: Db, businessId: string, paymentId: string,
 }
 
 export async function updateBusiness(db: Db, businessId: string, input: SettingsInput): Promise<void> {
-  await db.update(s.businesses).set({ name: input.name, email: input.email, defaultTaxBps: input.defaultTaxBps, paymentTermsDays: input.paymentTermsDays, updatedAt: new Date() }).where(eq(s.businesses.id, businessId));
+  const [biz] = await db.select({ currency: s.businesses.currency }).from(s.businesses).where(eq(s.businesses.id, businessId));
+  if (biz && biz.currency !== input.currency) {
+    // Existing amounts would silently change meaning, so the currency is fixed once there are records.
+    const [inv] = await db.select({ id: s.invoices.id }).from(s.invoices).where(eq(s.invoices.businessId, businessId)).limit(1);
+    const [pay] = await db.select({ id: s.payments.id }).from(s.payments).where(eq(s.payments.businessId, businessId)).limit(1);
+    if (inv || pay) throw new RepoError("The currency can't be changed once you have invoices or payments.", 409);
+  }
+  await db.update(s.businesses).set({ name: input.name, email: input.email, currency: input.currency, defaultTaxBps: input.defaultTaxBps, paymentTermsDays: input.paymentTermsDays, updatedAt: new Date() }).where(eq(s.businesses.id, businessId));
   await audit(db, businessId, "settings.updated", "settings", businessId, "Business settings updated");
 }
 

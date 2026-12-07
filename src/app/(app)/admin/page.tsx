@@ -85,7 +85,7 @@ export default async function AdminPage() {
                   <td className="tabular py-2.5 pr-4 text-right">{r.c?.customers ?? "—"}</td>
                   <td className="tabular py-2.5 pr-4 text-right">{r.c?.invoices ?? "—"}</td>
                   <td className="tabular py-2.5 pr-4 text-right">{r.c?.payments ?? "—"}</td>
-                  <td className="tabular py-2.5 text-right">{r.c ? formatMoney(r.c.billedMinor) : "—"}</td>
+                  <td className="tabular py-2.5 text-right">{r.c ? formatMoney(r.c.billedMinor, { currency: r.c.currency }) : "—"}</td>
                 </tr>
               ))}
             </tbody>

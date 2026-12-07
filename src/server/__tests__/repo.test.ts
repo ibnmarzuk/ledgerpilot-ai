@@ -4,6 +4,7 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { eq } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import * as repo from "@/server/repo";
 import { buildInvoiceViews } from "@/services/finance";
@@ -104,7 +105,7 @@ test("issueInvoice only works on drafts", async () => {
 });
 
 test("settings update and agent run log persist", async () => {
-  await repo.updateBusiness(db, bizId, { name: "Renamed Studio", email: "a@b.co", defaultTaxBps: 800, paymentTermsDays: 30 });
+  await repo.updateBusiness(db, bizId, { name: "Renamed Studio", email: "a@b.co", defaultTaxBps: 800, paymentTermsDays: 30, currency: "USD" });
   await repo.logAgentRun(db, bizId, { question: "q?", intent: "overview", mode: "demo", answer: "a" });
   const s = await repo.loadWorkspace(db, bizId);
   assert.equal(s.business.name, "Renamed Studio");
@@ -186,4 +187,25 @@ test("a workspace with real records refuses sample data", async () => {
   await assert.rejects(repo.loadSampleData(db, id, "2027-03-01"), (e: unknown) => e instanceof repo.RepoError && e.status === 409);
   await assert.rejects(repo.clearSampleData(db, id), (e: unknown) => e instanceof repo.RepoError && e.status === 409);
   assert.equal((await repo.loadWorkspace(db, id)).customers.length, 1);
+});
+
+test("currency can be chosen on an empty workspace, is locked once records exist, and sample data follows it", async () => {
+  const profile = (email: string) => async () => ({ email, name: "Ngozi" });
+  const id = await repo.ensureBusinessForUser(db, { clerkUserId: "user_cur", profile: profile("cur@x.test") });
+  const base = { name: "Lagos Traders", email: "a@b.co", defaultTaxBps: 750, paymentTermsDays: 14 };
+  await repo.updateBusiness(db, id, { ...base, currency: "NGN" });
+  assert.equal((await repo.loadWorkspace(db, id)).business.currency, "NGN");
+
+  await repo.loadSampleData(db, id, DEMO_TODAY);
+  const invs = await db.select({ c: schema.invoices.currency }).from(schema.invoices).where(eq(schema.invoices.businessId, id));
+  const pays = await db.select({ c: schema.payments.currency }).from(schema.payments).where(eq(schema.payments.businessId, id));
+  assert.ok(invs.length > 0 && invs.every((r) => r.c === "NGN"));
+  assert.ok(pays.length > 0 && pays.every((r) => r.c === "NGN"));
+
+  await assert.rejects(
+    repo.updateBusiness(db, id, { ...base, currency: "EUR" }),
+    (e: unknown) => e instanceof repo.RepoError && e.status === 409,
+  );
+  // Saving other fields with the unchanged currency still works.
+  await repo.updateBusiness(db, id, { ...base, name: "Lagos Traders Ltd", currency: "NGN" });
 });

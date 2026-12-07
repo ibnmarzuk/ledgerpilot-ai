@@ -38,7 +38,7 @@ const faqs = [
   ["Do I need an account?", "Yes. Sign up with your email or Google account. Your invoices, customers and payments are saved privately to your own workspace."],
   ["Can the AI move or confirm money?", "No. AI only reads receipts and words explanations. Matching is done by fixed, published rules, and every consequential action waits for your confirmation."],
   ["Does it connect to my bank?", "Not yet. You enter payments or upload receipts. There are no bank feeds or invented integrations."],
-  ["Which currencies are supported?", "US dollars for now. All amounts are stored as exact integer cents, so totals always add up."],
+  ["Which currencies are supported?", "Each workspace uses one currency, chosen in Settings: US dollar, euro, pound, Nigerian naira, Canadian and Australian dollar, Swiss franc, yuan, rupee, real, peso, rand, Kenyan shilling, cedi, Egyptian pound, dirham, riyal or Singapore dollar. Amounts are stored as exact whole minor units (kobo, cents and so on), so totals always add up. One workspace can't mix currencies."],
 ];
 
 const rowA = ["Mobile app · INV-1042", "$1,200.00", "Exact match", "Overdue 12 days", "$4,730.00", "Receipt → draft", "Partial payment", "$320.00", "Net 14 terms"];

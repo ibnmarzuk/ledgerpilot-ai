@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createSeedState } from "@/features/demo/seed";
 import { DEMO_TODAY } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, setActiveCurrency } from "@/lib/money";
 import { uid } from "@/lib/utils";
 import { buildInvoiceViews, nextInvoiceNumber } from "@/services/finance";
 import { reconcile } from "@/services/reconciliation";
@@ -151,6 +151,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const modeRef = React.useRef<"demo" | "database">("demo");
   const todayRef = React.useRef(DEMO_TODAY);
   const stateRef = React.useRef(state);
+  // Idempotent: keeps money formatting in step with the workspace's currency on every render.
+  setActiveCurrency(state.business.currency);
 
   const commit = React.useCallback((next: WorkspaceState) => {
     stateRef.current = next;
@@ -429,6 +431,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const s = stateRef.current;
+      if (input.currency !== s.business.currency && (s.invoices.length > 0 || s.payments.length > 0)) {
+        throw new Error("The currency can't be changed once you have invoices or payments.");
+      }
       commit({
         ...s,
         business: { ...s.business, ...input },

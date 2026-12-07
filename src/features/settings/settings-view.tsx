@@ -5,7 +5,8 @@ import { CheckCircle2, Circle, Cpu, Database, Download, KeyRound, RotateCcw } fr
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Select } from "@/components/ui/form";
+import { CURRENCIES } from "@/lib/currencies";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PageHeader } from "@/components/shared/page-header";
@@ -23,13 +24,14 @@ export function SettingsView() {
   const toast = useToast();
   const b = state.business;
 
-  const [values, setValues] = React.useState({ name: b.name, email: b.email, tax: String(b.defaultTaxBps / 100), terms: String(b.paymentTermsDays) });
+  const [values, setValues] = React.useState({ name: b.name, email: b.email, tax: String(b.defaultTaxBps / 100), terms: String(b.paymentTermsDays), currency: b.currency });
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [resetOpen, setResetOpen] = React.useState(false);
 
   React.useEffect(() => {
-    setValues({ name: b.name, email: b.email, tax: String(b.defaultTaxBps / 100), terms: String(b.paymentTermsDays) });
-  }, [b.name, b.email, b.defaultTaxBps, b.paymentTermsDays]);
+    setValues({ name: b.name, email: b.email, tax: String(b.defaultTaxBps / 100), terms: String(b.paymentTermsDays), currency: b.currency });
+  }, [b.name, b.email, b.defaultTaxBps, b.paymentTermsDays, b.currency]);
+  const currencyLocked = state.invoices.length > 0 || state.payments.length > 0;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,10 +42,11 @@ export function SettingsView() {
       email: values.email,
       defaultTaxBps: Number.isFinite(taxNum) ? Math.round(taxNum * 100) : -1,
       paymentTermsDays: Number.isInteger(termsNum) ? termsNum : -1,
+      currency: values.currency,
     });
     if (!parsed.success) {
       const raw = fieldErrors(parsed.error);
-      setErrors({ name: raw.name ?? "", email: raw.email ?? "", tax: raw.defaultTaxBps ? "Enter a rate between 0 and 100" : "", terms: raw.paymentTermsDays ? "Enter whole days, 0–365" : "" });
+      setErrors({ name: raw.name ?? "", email: raw.email ?? "", tax: raw.defaultTaxBps ? "Enter a rate between 0 and 100" : "", terms: raw.paymentTermsDays ? "Enter whole days, 0–365" : "", currency: raw.currency ?? "" });
       return;
     }
     setErrors({});
@@ -85,8 +88,12 @@ export function SettingsView() {
                 <Field label="Payment terms (days)" htmlFor="s-terms" error={errors.terms}>
                   <Input id="s-terms" inputMode="numeric" value={values.terms} onChange={(e) => setValues({ ...values, terms: e.target.value })} aria-invalid={!!errors.terms} />
                 </Field>
-                <Field label="Currency" htmlFor="s-cur" hint="Single-currency in this version.">
-                  <Input id="s-cur" value={b.currency} disabled />
+                <Field label="Currency" htmlFor="s-cur" error={errors.currency} hint={currencyLocked ? "Locked because you already have invoices or payments." : "Pick this before you add invoices. It can't be changed afterwards."}>
+                  <Select id="s-cur" value={values.currency} disabled={currencyLocked} onChange={(e) => setValues({ ...values, currency: e.target.value })}>
+                    {CURRENCIES.map((c) => (
+                      <option key={c.code} value={c.code}>{c.code} · {c.name}</option>
+                    ))}
+                  </Select>
                 </Field>
                 <div className="flex items-end justify-end sm:col-span-2">
                   <Button type="submit" variant="primary">Save changes</Button>

@@ -4,14 +4,25 @@
  * that is persisted or compared.
  */
 
+import { currencyLocale } from "@/lib/currencies";
+
 export const DEFAULT_CURRENCY = "USD";
+
+/**
+ * The workspace's currency, set once when the workspace loads. A workspace uses one
+ * currency, so every amount on screen is formatted in it without passing it around.
+ */
+let activeCurrency = DEFAULT_CURRENCY;
+export function setActiveCurrency(code: string | undefined): void {
+  activeCurrency = code || DEFAULT_CURRENCY;
+}
 
 export function formatMoney(
   minor: number,
   opts: { currency?: string; compact?: boolean; signed?: boolean } = {},
 ): string {
-  const { currency = DEFAULT_CURRENCY, compact = false, signed = false } = opts;
-  const formatter = new Intl.NumberFormat("en-US", {
+  const { currency = activeCurrency, compact = false, signed = false } = opts;
+  const formatter = new Intl.NumberFormat(currencyLocale(currency), {
     style: "currency",
     currency,
     notation: compact ? "compact" : "standard",
@@ -27,7 +38,7 @@ export function formatMoney(
  * without going through floating point. Returns null for invalid input.
  */
 export function parseMoneyToMinor(input: string): number | null {
-  const cleaned = input.trim().replace(/[,\s]/g, "").replace(/^\$/, "");
+  const cleaned = input.trim().replace(/[,\s]/g, "").replace(/^\p{Sc}/u, "");
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
   const [whole, frac = ""] = cleaned.split(".");
   const minor = Number(whole) * 100 + Number(frac.padEnd(2, "0"));

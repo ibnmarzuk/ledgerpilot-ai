@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY_CODES } from "@/lib/currencies";
 import { parseMoneyToMinor } from "@/lib/money";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date");
@@ -60,6 +61,7 @@ export const settingsSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
   defaultTaxBps: z.number().int().min(0).max(10_000),
   paymentTermsDays: z.number().int().min(0).max(365),
+  currency: z.enum(CURRENCY_CODES, { message: "Choose a supported currency" }),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;
 
