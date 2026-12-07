@@ -24,7 +24,7 @@ Copy `.env.example` to `.env.local`:
 |---|---|
 | `DATABASE_URL` + `ALLOW_UNAUTHENTICATED_DB=true` | Persist everything in Neon PostgreSQL via Drizzle (`npm run db:migrate` first). Both are required: sign-in is not wired yet, so writes stay off unless you opt in. `DEMO_SEED=true` seeds the fictional business. |
 | `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | Receipt extraction + Finance Agent wording |
-| `CLERK_*` | Authentication (not yet wired) |
+| `CLERK_SECRET_KEY` + `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Sign-in / sign-up. With `DATABASE_URL`, each signed-in user gets a private workspace (created empty); signed-out visitors keep the browser-only demo. |
 
 Deploy on Vercel as a standard Next.js app.
 
@@ -42,7 +42,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 **Not yet done / honest gaps**
 - The database layer is implemented (`src/server/repo.ts`, `/api/workspace`) and tested against real Postgres semantics via embedded PGlite (10 repository tests + browser e2e). It has **not** been run against a live Neon database yet. Neon's HTTP driver has no interactive transactions, so multi-step writes use guarded statements instead.
-- Clerk auth is not integrated; there is a single demo operator.
+- Clerk is integrated (middleware, sign-in/up pages, per-user workspaces, tested at the repository level) but the sign-in flow itself has **not been exercised end to end** yet. There is no multi-member/organization support: one user owns one business.
+- `/api/agent` and `/api/extract-receipt` are still callable without an account; add sign-in or rate limiting before relying on a paid Gemini key.
 - Gemini paths (`/api/agent`, `/api/extract-receipt`) are implemented but **untested against the real API** (no key available).
 - No email/PDF, bank feeds, multi-currency, rate limiting or role permissions.
 - Workspace date is pinned to 2026-12-07 in demo mode so seeded overdue states are stable.

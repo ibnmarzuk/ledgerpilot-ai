@@ -412,3 +412,45 @@ export async function updateBusiness(db: Db, businessId: string, input: Settings
 export async function logAgentRun(db: Db, businessId: string, run: { question: string; intent: string; mode: "demo" | "gemini"; answer: string }): Promise<void> {
   await db.insert(s.agentRuns).values({ businessId, question: run.question, intent: run.intent, mode: run.mode, answer: run.answer });
 }
+
+/* -------------------------------------------------------------------------- */
+/* Per-user workspaces (Clerk)                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The business owned by a Clerk user, created empty on first sign-in.
+ * `users.clerk_user_id` is unique, so two simultaneous first requests cannot both win:
+ * the loser deletes its orphan business and reads the winner's row.
+ */
+export async function ensureBusinessForUser(
+  db: Db,
+  user: { clerkUserId: string; profile: () => Promise<{ email: string | null; name: string | null }> },
+): Promise<string> {
+  const find = async () => {
+    const [row] = await db.select({ businessId: s.users.businessId }).from(s.users).where(eq(s.users.clerkUserId, user.clerkUserId));
+    return row?.businessId ?? null;
+  };
+  const existing = await find();
+  if (existing) return existing;
+
+  const { email, name } = await user.profile();
+  const [biz] = await db
+    .insert(s.businesses)
+    .values({ name: name ? `${name}'s business` : "My Business", email, currency: "USD", defaultTaxBps: 0, paymentTermsDays: 14 })
+    .returning({ id: s.businesses.id });
+  try {
+    await db.insert(s.users).values({
+      businessId: biz!.id,
+      clerkUserId: user.clerkUserId,
+      email: email ?? `${user.clerkUserId}@users.invalid`,
+      name,
+      role: "owner",
+    });
+    return biz!.id;
+  } catch (e) {
+    await db.delete(s.businesses).where(eq(s.businesses.id, biz!.id));
+    const winner = await find();
+    if (winner) return winner;
+    throw e;
+  }
+}

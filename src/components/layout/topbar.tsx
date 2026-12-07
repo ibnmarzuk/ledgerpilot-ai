@@ -11,10 +11,13 @@ import { SidebarBody } from "@/components/layout/sidebar";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/dates";
 import { useWorkspace } from "@/features/workspace/store";
+import { AuthControls } from "@/components/layout/auth-controls";
+import { useCapabilities } from "@/lib/use-capabilities";
 
 export function Topbar() {
   const [navOpen, setNavOpen] = React.useState(false);
   const { today, mode } = useWorkspace();
+  const { caps } = useCapabilities();
 
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/75 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
@@ -50,6 +53,7 @@ export function Topbar() {
           </Link>
         </Button>
         <Notifications />
+        {caps?.auth && <AuthControls />}
       </div>
     </header>
   );

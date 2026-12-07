@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { readServerCapabilities } from "@/lib/capabilities";
 import { DEMO_TODAY } from "@/lib/dates";
 import * as repo from "@/server/repo";
+import { authConfigured, sessionProfile, sessionUserId } from "@/server/session";
 import { customerSchema, invoiceSchema, paymentSchema, settingsSchema, fieldErrors } from "@/validation/schemas";
 
 export const dynamic = "force-dynamic";
@@ -28,20 +29,38 @@ const actionSchema = z.discriminatedUnion("action", [
 ]);
 
 const seedDemo = () => process.env.DEMO_SEED === "true";
-const todayFor = () => (seedDemo() ? DEMO_TODAY : new Date().toISOString().slice(0, 10));
+const todayFor = () => (seedDemo() && !authConfigured() ? DEMO_TODAY : new Date().toISOString().slice(0, 10));
 
-async function context() {
-  if (!readServerCapabilities().persistence) return null;
+type Context = { db: repo.Db; businessId: string; canReset: boolean };
+type Resolved = { ok: true; ctx: Context } | { ok: false; status: 401 | 404; error: string };
+
+/**
+ * Who is this request, and which business is theirs?
+ *  - Clerk configured: the signed-in user's own business (created empty on first sign-in).
+ *    Signed out → 401. `ALLOW_UNAUTHENTICATED_DB` is ignored: auth always wins.
+ *  - No Clerk, explicit opt-in: the single shared workspace.
+ */
+async function resolve(): Promise<Resolved> {
+  if (!readServerCapabilities().persistence) return { ok: false, status: 404, error: "Persistence is not enabled" };
   const pending = getDb();
-  if (!pending) return null;
+  if (!pending) return { ok: false, status: 404, error: "Persistence is not enabled" };
+
+  if (authConfigured()) {
+    const userId = await sessionUserId();
+    if (!userId) return { ok: false, status: 401, error: "Sign in to use your saved workspace" };
+    const db = await pending;
+    const businessId = await repo.ensureBusinessForUser(db, { clerkUserId: userId, profile: sessionProfile });
+    return { ok: true, ctx: { db, businessId, canReset: false } }; // never wipe a real user's books
+  }
   const db = await pending;
   const businessId = await repo.ensureBusiness(db, { seedDemo: seedDemo() });
-  return { db, businessId };
+  return { ok: true, ctx: { db, businessId, canReset: seedDemo() } };
 }
 
-const snapshot = async (ctx: NonNullable<Awaited<ReturnType<typeof context>>>) => ({
+const snapshot = async (ctx: Context) => ({
   mode: "database" as const,
   today: todayFor(),
+  canReset: ctx.canReset,
   state: await repo.loadWorkspace(ctx.db, ctx.businessId),
 });
 
@@ -54,9 +73,9 @@ function fail(e: unknown) {
 /** 404 when persistence is off, so the client falls back to browser-only demo mode. */
 export async function GET() {
   try {
-    const ctx = await context();
-    if (!ctx) return NextResponse.json({ mode: "demo" }, { status: 404 });
-    return NextResponse.json(await snapshot(ctx), { headers: { "cache-control": "no-store" } });
+    const r = await resolve();
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(await snapshot(r.ctx), { headers: { "cache-control": "no-store" } });
   } catch (e) {
     return fail(e);
   }
@@ -75,9 +94,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const ctx = await context();
-    if (!ctx) return NextResponse.json({ error: "Persistence is not enabled" }, { status: 404 });
-    const { db, businessId } = ctx;
+    const r = await resolve();
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    const { db, businessId, canReset } = r.ctx;
     const today = todayFor();
     const a = parsed.data;
     let id: string | undefined;
@@ -120,12 +139,12 @@ export async function POST(request: Request) {
         await repo.logAgentRun(db, businessId, a.run);
         break;
       case "resetDemo":
-        if (!seedDemo()) throw new repo.RepoError("Reset is only available on demo deployments", 409);
+        if (!canReset) throw new repo.RepoError("Reset is only available on demo deployments", 409);
         newBusinessId = await repo.resetToDemo(db, businessId);
         break;
     }
     const state = await repo.loadWorkspace(db, newBusinessId);
-    return NextResponse.json({ ok: true, id, count, today, state });
+    return NextResponse.json({ ok: true, id, count, today, canReset, state });
   } catch (e) {
     return fail(e);
   }

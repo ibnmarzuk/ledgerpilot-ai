@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import { ClerkProvider } from "@clerk/nextjs";
+import { dark } from "@clerk/themes";
 import "./globals.css";
+import { authConfigured } from "@/server/session";
 
 export const metadata: Metadata = {
   title: { default: "LedgerPilot AI", template: "%s · LedgerPilot AI" },
@@ -15,9 +18,21 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
+  const page = (
     <html lang="en" className={`dark ${GeistSans.variable} ${GeistMono.variable}`}>
       <body>{children}</body>
     </html>
+  );
+  // Clerk wraps the app only when keys exist, so a keyless deployment is unchanged.
+  if (!authConfigured()) return page;
+  return (
+    <ClerkProvider
+      afterSignOutUrl="/"
+      signInUrl="/sign-in"
+      signUpUrl="/sign-up"
+      appearance={{ theme: dark, variables: { colorPrimary: "#c6ff3d", colorBackground: "#121412" } }}
+    >
+      {page}
+    </ClerkProvider>
   );
 }

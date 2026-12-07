@@ -16,7 +16,7 @@ import { useCapabilities } from "@/lib/use-capabilities";
 import { fieldErrors, settingsSchema } from "@/validation/schemas";
 
 export function SettingsView() {
-  const { state, updateBusiness, resetDemo, mode } = useWorkspace();
+  const { state, updateBusiness, resetDemo, mode, canReset } = useWorkspace();
   const { caps, loading } = useCapabilities();
   const toast = useToast();
   const b = state.business;
@@ -54,9 +54,9 @@ export function SettingsView() {
   };
 
   const integrations = [
-    { icon: Database, name: "Neon PostgreSQL", on: caps?.database, env: "DATABASE_URL", offText: "Demo mode — data lives in this browser only.", onText: caps?.persistence ? "Connected — workspace data is saved to the database." : "Connected, but writes are disabled until sign-in is added (set ALLOW_UNAUTHENTICATED_DB=true to opt in)." },
+    { icon: Database, name: "Neon PostgreSQL", on: caps?.database, env: "DATABASE_URL", offText: "Demo mode — data lives in this browser only.", onText: !caps?.persistence ? "Connected, but writes are off: enable Clerk, or set ALLOW_UNAUTHENTICATED_DB=true for a single shared workspace." : caps.auth && !caps.signedIn ? "Connected — sign in to save your own workspace. Signed out, you are using the browser-only demo." : "Connected — workspace data is saved to the database." },
     { icon: Sparkles, name: "Gemini AI", on: caps?.ai, env: "GEMINI_API_KEY", offText: "Not configured — Finance Agent runs in transparent demo mode; receipt extraction is off.", onText: `Connected (${caps?.model}). Used for wording and receipt extraction only.` },
-    { icon: KeyRound, name: "Clerk authentication", on: caps?.auth, env: "CLERK_SECRET_KEY", offText: "Not configured — the app uses a single demo operator.", onText: "Keys detected." },
+    { icon: KeyRound, name: "Clerk authentication", on: caps?.auth, env: "CLERK_SECRET_KEY", offText: "Not configured — the app uses a single demo operator.", onText: caps?.signedIn ? "Keys detected. You are signed in." : "Keys detected. Sign-in is available." },
   ];
 
   return (
@@ -150,9 +150,11 @@ export function SettingsView() {
               <Button variant="outline" onClick={() => downloadFile("ledgerpilot-workspace.json", JSON.stringify(state, null, 2), "application/json")}>
                 <Download /> Export workspace JSON
               </Button>
-              <Button variant="danger" onClick={() => setResetOpen(true)}>
-                <RotateCcw /> Reset to seeded demo data
-              </Button>
+              {(mode === "demo" || canReset) && (
+                <Button variant="danger" onClick={() => setResetOpen(true)}>
+                  <RotateCcw /> Reset to seeded demo data
+                </Button>
+              )}
             </CardContent>
           </Card>
         </div>

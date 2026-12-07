@@ -118,3 +118,34 @@ test("resetToDemo restores the seed", async () => {
   assert.equal(s.invoices.length, 16);
   bizId = id;
 });
+
+test("per-user workspaces are isolated, idempotent, and start empty", async () => {
+  const profile = (email: string) => async () => ({ email, name: "Ada Lovelace" });
+  const a = await repo.ensureBusinessForUser(db, { clerkUserId: "user_A", profile: profile("a@x.test") });
+  const a2 = await repo.ensureBusinessForUser(db, { clerkUserId: "user_A", profile: async () => { throw new Error("profile must not be re-fetched"); } });
+  const b = await repo.ensureBusinessForUser(db, { clerkUserId: "user_B", profile: profile("b@x.test") });
+  assert.equal(a, a2);
+  assert.notEqual(a, b);
+
+  const stateA = await repo.loadWorkspace(db, a);
+  assert.equal(stateA.business.name, "Ada Lovelace's business");
+  assert.equal(stateA.customers.length, 0);
+  assert.equal(stateA.invoices.length, 0);
+
+  // A's writes are invisible to B and to the demo business.
+  const cid = await repo.addCustomer(db, a, { name: "A's client", contactName: "", email: "", phone: "", address: "", notes: "" });
+  assert.equal((await repo.loadWorkspace(db, b)).customers.length, 0);
+  assert.ok(!(await repo.loadWorkspace(db, bizId)).customers.some((c) => c.id === cid));
+
+  // B cannot invoice A's customer (ownership is checked on the server).
+  await assert.rejects(
+    repo.addInvoice(db, b, { customerId: cid, status: "draft", issueDate: "2026-12-01", dueDate: "2026-12-15", taxRateBps: 0, notes: "", items: [{ description: "x", quantity: 1, unitPriceMinor: 100 }] }),
+    (e: unknown) => e instanceof repo.RepoError && e.status === 404,
+  );
+});
+
+test("simultaneous first sign-ins create exactly one business", async () => {
+  const profile = async () => ({ email: "race@x.test", name: null });
+  const ids = await Promise.all([1, 2, 3].map(() => repo.ensureBusinessForUser(db, { clerkUserId: "user_RACE", profile })));
+  assert.equal(new Set(ids).size, 1);
+});

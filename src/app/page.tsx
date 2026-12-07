@@ -13,6 +13,8 @@ import {
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site";
+import { AuthControls } from "@/components/layout/auth-controls";
+import { authConfigured } from "@/server/session";
 
 const features = [
   { icon: FileText, title: "Invoices that track themselves", body: "Draft, pending, partially paid, paid, overdue — derived from real payments and due dates, never set by hand." },
@@ -41,6 +43,7 @@ export default function LandingPage() {
             <Button asChild variant="primary" size="sm">
               <Link href="/dashboard">Open live demo</Link>
             </Button>
+            {authConfigured() && <AuthControls />}
           </nav>
         </div>
       </header>
@@ -70,7 +73,7 @@ export default function LandingPage() {
                 <Link href="/reconciliation">See reconciliation</Link>
               </Button>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground">No sign-up needed · Fictional demo data stored only in your browser</p>
+            <p className="mt-4 text-xs text-muted-foreground">{authConfigured() ? "Try it without an account, or sign in to save your own books" : "No sign-up needed · Fictional demo data stored only in your browser"}</p>
           </div>
 
           {/* Product preview */}
@@ -185,7 +188,7 @@ export default function LandingPage() {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-6 text-xs text-muted-foreground sm:flex-row">
           <span>© 2026 {siteConfig.name}. Demo data is fictional.</span>
-          <span>Accounts and live data are not yet available — this is a demonstration build.</span>
+          <span>{authConfigured() ? "Demo data is fictional. Signed-in accounts get their own private workspace." : "Accounts and live data are not yet available — this is a demonstration build."}</span>
         </div>
       </footer>
     </div>

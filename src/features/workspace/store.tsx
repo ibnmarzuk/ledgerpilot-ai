@@ -40,6 +40,8 @@ interface WorkspaceContextValue {
   ready: boolean;
   /** "demo": browser-only fictional data. "database": server-persisted workspace. */
   mode: "demo" | "database";
+  /** Database mode only: whether Reset-to-demo is allowed (never for real accounts). */
+  canReset: boolean;
   invoiceViews: InvoiceView[];
   /**
    * Actions are async. In database mode they are validated and applied on the server and the
@@ -64,6 +66,7 @@ interface RemoteResponse {
   id?: string;
   count?: number;
   today: string;
+  canReset?: boolean;
   state: WorkspaceState;
 }
 
@@ -137,6 +140,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = React.useState<WorkspaceState>(() => createSeedState());
   const [ready, setReady] = React.useState(false);
   const [mode, setMode] = React.useState<"demo" | "database">("demo");
+  const [canReset, setCanReset] = React.useState(true);
   const [today, setToday] = React.useState(DEMO_TODAY);
   const modeRef = React.useRef<"demo" | "database">("demo");
   const todayRef = React.useRef(DEMO_TODAY);
@@ -154,14 +158,17 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       // 1) Server-persisted workspace, when the deployment has persistence enabled.
       try {
         const status = await fetch("/api/status", { cache: "no-store" });
-        const caps = status.ok ? ((await status.json()) as { persistence?: boolean }) : null;
-        const res = caps?.persistence ? await fetch("/api/workspace", { cache: "no-store" }) : null;
+        const caps = status.ok ? ((await status.json()) as { persistence?: boolean; auth?: boolean; signedIn?: boolean }) : null;
+        // With accounts enabled only a signed-in user gets the database; signed-out visitors keep the demo.
+        const useDb = Boolean(caps?.persistence && (!caps.auth || caps.signedIn));
+        const res = useDb ? await fetch("/api/workspace", { cache: "no-store" }) : null;
         if (res?.ok) {
-          const data = (await res.json()) as { today: string; state: WorkspaceState };
+          const data = (await res.json()) as { today: string; canReset?: boolean; state: WorkspaceState };
           if (!cancelled && isWorkspaceState(data.state)) {
             modeRef.current = "database";
             todayRef.current = data.today;
             setMode("database");
+            setCanReset(Boolean(data.canReset));
             setToday(data.today);
             commit(data.state);
             setReady(true);
@@ -216,6 +223,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       }
       const data = (await res.json().catch(() => ({}))) as Partial<RemoteResponse> & { error?: string };
       if (!res.ok || !data.state) throw new Error(data.error ?? "The server rejected this change.");
+      if (typeof data.canReset === "boolean") setCanReset(data.canReset);
       todayRef.current = data.today ?? todayRef.current;
       setToday(todayRef.current);
       commit(data.state);
@@ -441,6 +449,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       today,
       ready,
       mode,
+      canReset,
       invoiceViews,
       addCustomer,
       addInvoice,
@@ -453,7 +462,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       logAgentRun,
       resetDemo,
     }),
-    [state, today, ready, mode, invoiceViews, addCustomer, addInvoice, issueInvoice, addPayment, confirmMatch, confirmMatches, rejectMatch, updateBusiness, logAgentRun, resetDemo],
+    [state, today, ready, mode, canReset, invoiceViews, addCustomer, addInvoice, issueInvoice, addPayment, confirmMatch, confirmMatches, rejectMatch, updateBusiness, logAgentRun, resetDemo],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
