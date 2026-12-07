@@ -15,24 +15,24 @@ export function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <NavLinks onNavigate={onNavigate} />
       </div>
       <div className="mt-4 space-y-3">
-        <div className="rounded-lg border border-primary/20 bg-primary/[0.06] p-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-primary">
-            <FlaskConical className="size-3.5" />
-            {mode === "database" ? "Database workspace" : "Demo workspace"}
+        {mode === "demo" && (
+          <div className="rounded-lg border border-primary/20 bg-primary/[0.06] p-3">
+            <div className="flex items-center gap-2 text-xs font-medium text-primary">
+              <FlaskConical className="size-3.5" />
+              Preview workspace
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              Sample data that stays in this browser. Nothing is saved to an account.
+            </p>
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-            {mode === "database"
-              ? "Changes are validated on the server and saved to PostgreSQL. Sign-in is not enabled yet."
-              : "Fictional data stored only in this browser. Connect a database and Clerk to go live."}
-          </p>
-        </div>
+        )}
         <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-2.5">
           <div className="flex size-8 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-primary">
             {initials(state.business.name)}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium">Demo Operator</p>
-            <p className="truncate text-[11px] text-muted-foreground">{state.business.name}</p>
+            <p className="truncate text-[13px] font-medium">{mode === "demo" ? "Demo Operator" : state.business.name}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{mode === "demo" ? state.business.name : "Your workspace"}</p>
           </div>
         </div>
       </div>

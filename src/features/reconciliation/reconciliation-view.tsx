@@ -55,8 +55,8 @@ export function ReconciliationView() {
   return (
     <>
       <PageHeader
-        title="Reconciliation"
-        description="Deterministic rules propose matches and explain every one. Nothing is applied until you confirm it."
+        title="Match payments"
+        description="Each payment is checked against your open invoices, and every suggestion comes with its reasons. Nothing changes until you confirm it."
         actions={
           exact.length > 0 && (
             <Button variant="primary" onClick={() => setBulkOpen(true)}>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Circle, Database, Download, KeyRound, RotateCcw, Sparkles } from "lucide-react";
+import { CheckCircle2, Circle, Cpu, Database, Download, KeyRound, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,13 +55,13 @@ export function SettingsView() {
 
   const integrations = [
     { icon: Database, name: "Neon PostgreSQL", on: caps?.database, env: "DATABASE_URL", offText: "Demo mode — data lives in this browser only.", onText: !caps?.persistence ? "Connected, but writes are off: enable Clerk, or set ALLOW_UNAUTHENTICATED_DB=true for a single shared workspace." : caps.auth && !caps.signedIn ? "Connected — sign in to save your own workspace. Signed out, you are using the browser-only demo." : "Connected — workspace data is saved to the database." },
-    { icon: Sparkles, name: "Gemini AI", on: caps?.ai, env: "GEMINI_API_KEY", offText: "Not configured — Finance Agent runs in transparent demo mode; receipt extraction is off.", onText: `Connected (${caps?.model}). Used for wording and receipt extraction only.` },
+    { icon: Cpu, name: "AI (Gemini)", on: caps?.ai, env: "GEMINI_API_KEY", offText: "Not configured — the assistant gives plain, built-in answers and receipt reading is off.", onText: `Connected (${caps?.model}). Used for wording and receipt extraction only.` },
     { icon: KeyRound, name: "Clerk authentication", on: caps?.auth, env: "CLERK_SECRET_KEY", offText: "Not configured — the app uses a single demo operator.", onText: caps?.signedIn ? "Keys detected. You are signed in." : "Keys detected. Sign-in is available." },
   ];
 
   return (
     <>
-      <PageHeader title="Settings" description="Business profile, integrations and demo data controls." />
+      <PageHeader title="Settings" description="Your business details and connected services." />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="space-y-6">
@@ -129,7 +129,7 @@ export function SettingsView() {
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 text-sm font-medium">
                       {i.name}
-                      {loading ? <Badge>Checking…</Badge> : i.on ? <Badge tone="success"><CheckCircle2 className="size-3" /> Connected</Badge> : <Badge tone="warning"><Circle className="size-3" /> Demo</Badge>}
+                      {loading ? <Badge>Checking…</Badge> : i.on ? <Badge tone="success"><CheckCircle2 className="size-3" /> Connected</Badge> : <Badge tone="warning"><Circle className="size-3" /> Off</Badge>}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{i.on ? i.onText : i.offText}</p>
                     {!i.on && <p className="mt-1 font-mono text-[11px] text-muted-foreground/70">{i.env}</p>}

@@ -163,7 +163,7 @@ export function PaymentFormDialog({
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 text-xs text-muted-foreground">
                 <p className="flex items-center gap-1.5 font-medium text-foreground">
-                  <Sparkles className="size-3.5 text-primary" /> Upload a receipt
+                  Upload a receipt
                   <Badge tone="neutral">optional</Badge>
                 </p>
                 <p className="mt-0.5">{fileName ? fileName : "PNG, JPEG, WebP or PDF up to 4 MB. AI extracts a draft; you confirm every field."}</p>

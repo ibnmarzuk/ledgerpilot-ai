@@ -1,8 +1,5 @@
-import Link from "next/link";
 import {
-  ArrowRight,
-  ArrowUpRight,
-  Bot,
+  MessageSquare,
   CheckCircle2,
   FileText,
   GitCompareArrows,
@@ -12,6 +9,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { AppCta } from "@/components/layout/app-cta";
 import { AuthControls } from "@/components/layout/auth-controls";
 import { Logo } from "@/components/layout/logo";
 import { siteConfig } from "@/config/site";
@@ -27,7 +25,7 @@ const features = [
   { icon: GitCompareArrows, title: "Explainable matching", body: "Fixed rules compare references, amounts and payer names, then show exactly why a match was suggested." },
   { icon: Wallet, title: "Partial payments, handled", body: "Short payments and discrepancies are flagged, with an exact outstanding balance per invoice." },
   { icon: Users, title: "Customer balances", body: "Every customer's invoices, payments and what they owe, in one profile." },
-  { icon: Bot, title: "A Finance Agent you can trust", body: "Ask what needs attention. Answers come from your data, and it can only propose actions — never take them." },
+  { icon: MessageSquare, title: "An assistant you can trust", body: "Ask what needs attention. Answers come from your own numbers, and it can only suggest actions — never take them." },
 ];
 
 const steps = [
@@ -37,7 +35,7 @@ const steps = [
 ];
 
 const faqs = [
-  ["Do I need an account to try it?", "No. Open the demo and everything works with fictional data stored only in your browser. Create an account when you want your own books saved."],
+  ["Do I need an account?", "Yes. Sign up with your email or Google account. Your invoices, customers and payments are saved privately to your own workspace."],
   ["Can the AI move or confirm money?", "No. AI only reads receipts and words explanations. Matching is done by fixed, published rules, and every consequential action waits for your confirmation."],
   ["Does it connect to my bank?", "Not yet. You enter payments or upload receipts. There are no bank feeds or invented integrations."],
   ["Which currencies are supported?", "US dollars for now. All amounts are stored as exact integer cents, so totals always add up."],
@@ -140,17 +138,8 @@ export default function LandingPage() {
             <a href="#how-it-works" className={`${navLink} hidden md:block`}>How it works</a>
             <a href="#trust" className={`${navLink} hidden md:block`}>Trust</a>
             <a href="#faq" className={`${navLink} hidden md:block`}>FAQ</a>
-            {auth && <AuthControls />}
-            <Link
-              href="/dashboard"
-              className="ml-1 inline-flex items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-sm font-medium text-white transition-transform hover:scale-[1.03] active:scale-[0.98]"
-              style={{ background: GREEN }}
-            >
-              Open the app
-              <span className="flex size-7 items-center justify-center rounded-full text-[#0e2a1c]" style={{ background: LIME }}>
-                <ArrowUpRight className="size-4" />
-              </span>
-            </Link>
+            {auth && <AuthControls showCreate={false} />}
+            <AppCta variant="nav" accounts={auth} />
           </nav>
         </div>
       </header>
@@ -171,22 +160,13 @@ export default function LandingPage() {
               Match every payment to the right invoice — and see exactly why. Built for freelancers, agencies and small businesses.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3 animate-fade-up" style={{ animationDelay: "180ms" }}>
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2.5 rounded-full py-2.5 pl-6 pr-2.5 text-sm font-semibold text-white shadow-lg shadow-[#0e2a1c]/20 transition-transform hover:scale-[1.03] active:scale-[0.98]"
-                style={{ background: GREEN }}
-              >
-                Open the app
-                <span className="flex size-8 items-center justify-center rounded-full text-[#0e2a1c]" style={{ background: LIME }}>
-                  <ArrowUpRight className="size-4" />
-                </span>
-              </Link>
+              <AppCta variant="hero" accounts={auth} />
               <a href="#how-it-works" className="inline-flex items-center rounded-full bg-white px-6 py-3 text-sm font-medium ring-1 ring-black/10 transition-transform hover:scale-[1.03] active:scale-[0.98]">
                 See how it works
               </a>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              {auth ? "Try it without an account, or sign in to save your own books." : "No sign-up needed · Demo data is fictional and stays in your browser."}
+              {auth ? "Sign up with your email or Google account." : "Preview build · nothing is saved to an account."}
             </p>
           </div>
           <HeroVisual />
@@ -298,13 +278,8 @@ export default function LandingPage() {
         <section className="mx-auto max-w-5xl px-5 pb-24">
           <div className="rounded-[2rem] px-6 py-16 text-center sm:px-12" style={{ background: GREEN }}>
             <h2 className="mx-auto max-w-2xl text-balance text-4xl font-semibold tracking-tight text-[#f4f3ec] sm:text-5xl">See a real-looking month of books.</h2>
-            <p className="mx-auto mt-4 max-w-md text-[#f4f3ec]/70">Explore invoices, reconcile payments and ask the Finance Agent — in seconds.</p>
-            <Link href="/dashboard" className="mt-8 inline-flex items-center gap-2.5 rounded-full py-2.5 pl-6 pr-2.5 text-sm font-semibold text-[#0e2a1c] transition-transform hover:scale-[1.03] active:scale-[0.98]" style={{ background: LIME }}>
-              Open the app
-              <span className="flex size-8 items-center justify-center rounded-full text-[#c6ff3d]" style={{ background: GREEN }}>
-                <ArrowRight className="size-4" />
-              </span>
-            </Link>
+            <p className="mx-auto mt-4 max-w-md text-[#f4f3ec]/70">Send invoices, match payments and ask what needs attention.</p>
+            <AppCta variant="final" accounts={auth} />
           </div>
         </section>
       </main>
@@ -312,7 +287,7 @@ export default function LandingPage() {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-xs text-muted-foreground sm:flex-row">
           <Logo href="/" label="LedgerPilot AI — home" />
-          <span>© 2026 {siteConfig.name}. Demo data is fictional.</span>
+          <span>© 2026 {siteConfig.name}</span>
         </div>
       </footer>
     </div>

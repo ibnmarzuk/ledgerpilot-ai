@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowUp, Bot, CheckCircle2, FlaskConical, Info, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowUp, CheckCircle2, FlaskConical, Info, Loader2, MessageSquare, ShieldCheck } from "lucide-react";
+import { LogoMark } from "@/components/layout/logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -78,7 +79,7 @@ export function FinanceAgentView() {
 
   return (
     <>
-      <PageHeader title="Finance Agent" description="Ask about your receivables, revenue and reconciliation. Answers are computed from your actual data." />
+      <PageHeader title="Assistant" description="Ask about your receivables, revenue and reconciliation. Answers are computed from your actual data." />
 
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-xs">
         {aiOn ? (
@@ -103,10 +104,10 @@ export function FinanceAgentView() {
           {empty ? (
             <div className="mx-auto flex max-w-xl flex-col items-center py-8 text-center">
               <div className="mb-4 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-glow">
-                <Bot className="size-6" />
+                <MessageSquare className="size-6" />
               </div>
               <h2 className="text-lg font-semibold tracking-tight">What do you want to know?</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Pick a question or type your own. I only answer from data in this workspace.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Pick a question or type your own. Answers come only from the data in your workspace.</p>
               <div className="mt-6 flex flex-wrap justify-center gap-2">
                 {SUGGESTED_QUESTIONS.map((q) => (
                   <button key={q} onClick={() => ask(q)} className="rounded-full border border-border bg-background px-3.5 py-2 text-[13px] text-foreground/90 transition-colors hover:border-primary/40 hover:bg-primary/[0.06] hover:text-primary">
@@ -122,9 +123,7 @@ export function FinanceAgentView() {
                   <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-surface-2 px-4 py-2.5 text-sm">{t.question}</p>
                 </div>
                 <div className="flex gap-3">
-                  <span className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <Bot className="size-4" />
-                  </span>
+                  <LogoMark className="mt-1 size-7 shrink-0" />
                   <div className="min-w-0 flex-1 space-y-3">
                     <div>
                       <p className="text-sm font-semibold">{t.answer.title}</p>
@@ -136,7 +135,7 @@ export function FinanceAgentView() {
                     )}
                     {t.narration.state === "done" && (
                       <div className="rounded-md border border-primary/20 bg-primary/[0.05] p-3 text-sm">
-                        <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-primary"><Sparkles className="size-3" /> Narrated by {t.narration.model} · numbers verified from your data below</p>
+                        <p className="mb-1 text-[11px] font-medium text-muted-foreground">Reworded by AI ({t.narration.model}). The figures below come straight from your data.</p>
                         {t.narration.text}
                       </div>
                     )}
@@ -213,7 +212,7 @@ export function FinanceAgentView() {
             }}
             className="flex items-center gap-2"
           >
-            <label htmlFor="agent-input" className="sr-only">Ask the Finance Agent</label>
+            <label htmlFor="agent-input" className="sr-only">Ask the assistant</label>
             <input
               id="agent-input"
               value={input}
@@ -233,7 +232,7 @@ export function FinanceAgentView() {
         open={!!confirm}
         onOpenChange={(o) => !o && setConfirm(null)}
         title={confirm?.action.label ?? "Confirm"}
-        description="The Finance Agent cannot do this on its own. You are approving each pairing below."
+        description="The assistant cannot do this on its own. You are approving each pairing below."
         confirmLabel="Yes, confirm"
         onConfirm={async () => {
           if (!confirm) return;

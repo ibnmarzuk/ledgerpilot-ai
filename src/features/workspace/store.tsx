@@ -42,6 +42,8 @@ interface WorkspaceContextValue {
   mode: "demo" | "database";
   /** Database mode only: whether Reset-to-demo is allowed (never for real accounts). */
   canReset: boolean;
+  /** Set when a signed-in user's workspace could not be loaded. We never fall back to demo data then. */
+  loadError: string | null;
   invoiceViews: InvoiceView[];
   /**
    * Actions are async. In database mode they are validated and applied on the server and the
@@ -141,6 +143,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = React.useState(false);
   const [mode, setMode] = React.useState<"demo" | "database">("demo");
   const [canReset, setCanReset] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [today, setToday] = React.useState(DEMO_TODAY);
   const modeRef = React.useRef<"demo" | "database">("demo");
   const todayRef = React.useRef(DEMO_TODAY);
@@ -155,12 +158,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     let cancelled = false;
     (async () => {
+      let mustUseDb = false; // signed-in account: demo data is never an acceptable substitute
       // 1) Server-persisted workspace, when the deployment has persistence enabled.
       try {
         const status = await fetch("/api/status", { cache: "no-store" });
         const caps = status.ok ? ((await status.json()) as { persistence?: boolean; auth?: boolean; signedIn?: boolean }) : null;
         // With accounts enabled only a signed-in user gets the database; signed-out visitors keep the demo.
         const useDb = Boolean(caps?.persistence && (!caps.auth || caps.signedIn));
+        mustUseDb = Boolean(caps?.auth && caps.signedIn);
         const res = useDb ? await fetch("/api/workspace", { cache: "no-store" }) : null;
         if (res?.ok) {
           const data = (await res.json()) as { today: string; canReset?: boolean; state: WorkspaceState };
@@ -175,8 +180,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             return;
           }
         }
+        if (mustUseDb && !cancelled) {
+          const body = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
+          setLoadError(body.error ?? "We couldn't load your workspace.");
+          setReady(true);
+          return;
+        }
       } catch {
-        /* offline or no API — fall through to demo mode */
+        if (mustUseDb && !cancelled) {
+          setLoadError("We couldn't reach the server. Check your connection and try again.");
+          setReady(true);
+          return;
+        }
+        /* offline or no API — fall through to browser-only mode */
       }
       if (cancelled) return;
       // 2) Browser-only demo workspace.
@@ -450,6 +466,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       ready,
       mode,
       canReset,
+      loadError,
       invoiceViews,
       addCustomer,
       addInvoice,
@@ -462,7 +479,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       logAgentRun,
       resetDemo,
     }),
-    [state, today, ready, mode, canReset, invoiceViews, addCustomer, addInvoice, issueInvoice, addPayment, confirmMatch, confirmMatches, rejectMatch, updateBusiness, logAgentRun, resetDemo],
+    [state, today, ready, mode, canReset, loadError, invoiceViews, addCustomer, addInvoice, issueInvoice, addPayment, confirmMatch, confirmMatches, rejectMatch, updateBusiness, logAgentRun, resetDemo],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

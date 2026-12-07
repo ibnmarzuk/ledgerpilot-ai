@@ -17,7 +17,7 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     "/invoices": summarize(state, today).overdueCount,
   };
 
-  const groups = ["Workspace", "Intelligence", "Account"] as const;
+  const groups = ["Workspace", "Money", "Account"] as const;
 
   return (
     <nav aria-label="Main" className="space-y-6">

@@ -9,16 +9,18 @@ import { Button } from "@/components/ui/button";
  * (the callers gate on `caps.auth` / the server-side env check): Clerk hooks throw
  * without a <ClerkProvider>.
  */
-export function AuthControls({ size = "sm" }: { size?: "sm" | "md" }) {
+export function AuthControls({ size = "sm", showCreate = true }: { size?: "sm" | "md"; showCreate?: boolean }) {
   return (
     <>
       <Show when="signed-out">
         <Button asChild variant="ghost" size={size}>
           <Link href="/sign-in">Sign in</Link>
         </Button>
-        <Button asChild variant="outline" size={size} className="hidden sm:inline-flex">
-          <Link href="/sign-up">Create account</Link>
-        </Button>
+        {showCreate && (
+          <Button asChild variant="outline" size={size} className="hidden sm:inline-flex">
+            <Link href="/sign-up">Create account</Link>
+          </Button>
+        )}
       </Show>
       <Show when="signed-in">
         <UserButton />

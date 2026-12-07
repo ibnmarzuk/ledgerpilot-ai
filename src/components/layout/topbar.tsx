@@ -34,7 +34,7 @@ export function Topbar() {
 
       <div className="hidden items-center gap-2 lg:flex">
         <Badge tone="primary" dot>
-          {mode === "database" ? "Saved to database" : "Demo mode"}
+          {mode === "database" ? "Saved to your account" : "Preview mode"}
         </Badge>
         <span className="text-xs text-muted-foreground">
           {mode === "database" ? `Today is ${formatDate(today, "long")}` : `Workspace date pinned to ${formatDate(today, "long")}`}

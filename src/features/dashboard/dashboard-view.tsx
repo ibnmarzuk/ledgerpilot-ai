@@ -6,12 +6,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Banknote,
-  Bot,
+  MessageSquare,
   CircleDollarSign,
   FileClock,
   GitCompareArrows,
   Receipt,
-  Sparkles,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,7 +36,7 @@ const toneRing = {
 const toneText = { danger: "text-danger", warning: "text-warning", info: "text-info", success: "text-success" } as const;
 
 export function DashboardView() {
-  const { state, invoiceViews, today } = useWorkspace();
+  const { state, invoiceViews, today, mode } = useWorkspace();
   const recon = useReconciliation();
 
   const summary = React.useMemo(() => summarize(state, today), [state, today]);
@@ -61,13 +60,13 @@ export function DashboardView() {
   return (
     <>
       <PageHeader
-        title="Good morning, Demo Operator"
+        title={mode === "demo" ? "Good morning, Demo Operator" : "Welcome back"}
         description={`Here's where ${state.business.name} stands today, ${formatDate(today, "long")}.`}
         actions={
           <>
             <Button asChild variant="secondary">
               <Link href="/finance-agent">
-                <Bot /> Ask Finance Agent
+                <MessageSquare /> Ask the assistant
               </Link>
             </Button>
             <Button asChild variant="primary">
@@ -76,6 +75,33 @@ export function DashboardView() {
           </>
         }
       />
+
+      {state.customers.length === 0 && state.invoices.length === 0 && (
+        <Card className="mb-6">
+          <CardHeader>
+            <div>
+              <CardTitle>Get started in three steps</CardTitle>
+              <CardDescription>Your workspace is empty. Once you add a few records, this page fills in on its own.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-3">
+            {[
+              { n: 1, title: "Add a customer", body: "Someone you invoice.", href: "/customers", cta: "Add customer" },
+              { n: 2, title: "Create an invoice", body: "Send it to that customer.", href: "/invoices/new", cta: "New invoice" },
+              { n: 3, title: "Record a payment", body: "Then match it to the invoice.", href: "/payments", cta: "Record payment" },
+            ].map((s) => (
+              <Link key={s.n} href={s.href} className="group rounded-lg border border-border bg-background p-4 transition-colors hover:border-primary/40">
+                <span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{s.n}</span>
+                <p className="mt-3 text-sm font-semibold">{s.title}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{s.body}</p>
+                <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                  {s.cta} <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -128,13 +154,13 @@ export function DashboardView() {
           <CardHeader>
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" /> Insights
+                Highlights
               </CardTitle>
-              <CardDescription>Rule-based, computed from your data — no AI model called</CardDescription>
+              <CardDescription>Worked out from your invoices and payments</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="space-y-2.5">
-            {insights.length === 0 && <EmptyState title="Nothing to flag" description="Receivables and reconciliation look healthy." />}
+            {insights.length === 0 && <EmptyState title="Nothing to flag" description={state.invoices.length === 0 ? "Highlights appear here once you have invoices and payments." : "Your receivables and payments look healthy."} />}
             {insights.slice(0, 4).map((i) => (
               <Link
                 key={i.id}
@@ -191,7 +217,7 @@ export function DashboardView() {
           <CardHeader>
             <div>
               <CardTitle className="flex items-center gap-2">
-                <GitCompareArrows className="size-4 text-primary" /> Reconciliation
+                <GitCompareArrows className="size-4 text-primary" /> Match payments
               </CardTitle>
               <CardDescription>{queue ? `${pluralize(queue, "payment")} awaiting review` : "Queue is clear"}</CardDescription>
             </div>

@@ -1,5 +1,5 @@
 import {
-  Bot,
+  MessageSquare,
   FileText,
   GitCompareArrows,
   LayoutDashboard,
@@ -20,7 +20,7 @@ export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  group: "Workspace" | "Intelligence" | "Account";
+  group: "Workspace" | "Money" | "Account";
 }
 
 export const navItems: NavItem[] = [
@@ -28,8 +28,8 @@ export const navItems: NavItem[] = [
   { href: "/invoices", label: "Invoices", icon: FileText, group: "Workspace" },
   { href: "/customers", label: "Customers", icon: Users, group: "Workspace" },
   { href: "/payments", label: "Payments", icon: Wallet, group: "Workspace" },
-  { href: "/reconciliation", label: "Reconciliation", icon: GitCompareArrows, group: "Intelligence" },
-  { href: "/finance-agent", label: "Finance Agent", icon: Bot, group: "Intelligence" },
-  { href: "/reports", label: "Reports", icon: BarChart3, group: "Intelligence" },
+  { href: "/reconciliation", label: "Match payments", icon: GitCompareArrows, group: "Money" },
+  { href: "/finance-agent", label: "Assistant", icon: MessageSquare, group: "Money" },
+  { href: "/reports", label: "Reports", icon: BarChart3, group: "Money" },
   { href: "/settings", label: "Settings", icon: Settings, group: "Account" },
 ];
