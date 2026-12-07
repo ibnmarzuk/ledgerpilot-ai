@@ -5,7 +5,20 @@ AI-assisted financial operations for small businesses.
 
 Invoices · customers · payments · explainable payment matching · an assistant that answers from your own numbers.
 
-Live: https://ledgerpilot-ai-theta.vercel.app
+**Live: https://ledgerpilot.momle.xyz**
+
+> The app first ran on Vercel's default address, `ledgerpilot-ai-theta.vercel.app`. It now runs on its own domain, `ledgerpilot.momle.xyz`, which is the address to use. The old Vercel address still serves the same deployment, but sign-in is set up for the custom domain.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Landing page](docs/screenshots/landing.png) **Landing page** | ![Dashboard](docs/screenshots/dashboard.png) **Dashboard**, here in Nigerian naira |
+| ![Invoices](docs/screenshots/invoices.png) **Invoices** with status derived from payments and due dates | ![Payments](docs/screenshots/payments.png) **Payments**, including partial payments |
+| ![Match payments](docs/screenshots/reconciliation.png) **Match payments**: every suggestion shows its reasons | ![Confirm a match](docs/screenshots/confirm.png) **Nothing is applied until you confirm** |
+| ![Assistant](docs/screenshots/assistant.png) **Assistant**: answers computed from your own records | ![Reports](docs/screenshots/reports.png) **Reports** with CSV export |
+
+The screenshots show fictional sample data loaded into an empty workspace.
 
 ## What it does
 
@@ -13,6 +26,7 @@ Live: https://ledgerpilot-ai-theta.vercel.app
 - **Payments**, including partial payments, with optional AI-assisted receipt reading (a draft you must review).
 - **Match payments**: deterministic, explained scoring that suggests which invoice a payment belongs to. Nothing is applied until a person confirms it.
 - **Assistant**: ask "who owes me money?" and get an answer computed from your data. Gemini may re-word it, but never reads or changes your records.
+- **One currency per workspace**, chosen in Settings from 18 (USD, EUR, GBP, **NGN**, CAD, AUD, CHF, CNY, INR, BRL, MXN, ZAR, KES, GHS, EGP, AED, SAR, SGD). It is locked once the workspace has invoices or payments, because changing it would silently relabel existing amounts. Zero- and three-decimal currencies such as JPY are left out until the money code carries a per-currency exponent.
 - **Reports** with CSV export, an audit log of every consequential action, and per-user private workspaces.
 
 ## Quick start
@@ -62,15 +76,15 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Deploying
 
-Standard Next.js app on Vercel. Set the variables above in the project settings. On Vercel's free plan, deployments triggered from git are blocked when the commit author is not the account owner, so this project is deployed with the Vercel API/connector from a given commit.
+Standard Next.js app on Vercel. Set the variables above in the project settings. Pushes to `main` deploy to production automatically. The custom domain is `ledgerpilot.momle.xyz` (a Vercel domain plus Clerk's DNS records for sign-in and email).
 
 ## Status
 
-**Verified**: typecheck, production build, 39 automated tests (including 14 repository tests against real Postgres semantics via PGlite), and scripted browser runs: preview mode, a seeded database, an empty account, and loading and removing sample data. On the live deployment: sign-out redirects, `401` on AI endpoints when signed out, and capability flags.
+**Verified**: typecheck, production build, 46 automated tests (including 16 repository tests against real Postgres semantics via PGlite), and scripted browser runs: preview mode, a seeded database, an empty account, and loading and removing sample data. On the live deployment: sign-out redirects, `401` on AI endpoints when signed out, and capability flags.
 
 **Honest gaps**
 - The sign-in flow and a first signed-in write to the live Neon database were checked only up to the sign-in page. Test them with a real account.
 - Gemini calls (assistant wording, receipt reading) have not been exercised against the live API from the development environment.
-- Clerk is a development instance (shows a "Development mode" banner). A production instance and your own domain are needed for real users.
-- One user owns one business. No teams, roles, email or PDF invoices, bank feeds or multi-currency.
+- Clerk: a production instance for `ledgerpilot.momle.xyz` is created and its DNS, SSL and email are verified. The deployment shows Clerk's "Development mode" label until the live keys are set in Vercel.
+- One user owns one business. No teams, email or PDF invoices, bank feeds, or mixing currencies inside one workspace.
 - Rate limits are per server instance (see above).
